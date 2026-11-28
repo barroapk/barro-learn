@@ -89,7 +89,7 @@ Map<String, int> paginer(List<Rangee> rangees, Map<String, ElementTableau> tous,
             for (final id in a.ids)
               if (tous[id]?.tEfface == null) id,
         ];
-        final total = dureeEfface + 120 * math.max(0, ids.length - 1);
+        final int total = dureeEfface + 120 * (ids.length > 1 ? ids.length - 1 : 0);
         final debut = math.max(dernierT + 200, t - 150 - total);
         for (var i = 0; i < ids.length; i++) {
           auto[ids[i]] = debut + 120 * i;
