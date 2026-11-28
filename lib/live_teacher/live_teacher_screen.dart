@@ -286,7 +286,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       text: TextSpan(
-        style: const TextStyle(color: _texteDoux, fontSize: 15.5, height: 1.45),
+        style: const TextStyle(color: _texteDoux, fontSize: 15, height: 1.35),
         children: [
           for (final k in phrase) ...[
             TextSpan(
@@ -312,10 +312,10 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
           onTap: onTap,
           radius: 30,
           child: Container(
-            width: 48,
-            height: 48,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _trait, width: 1.4)),
-            child: Icon(icone, color: _texteDoux, size: 22),
+            child: Icon(icone, color: _texteDoux, size: 19),
           ),
         ),
       ),
@@ -328,7 +328,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     final enPause = !_player.playing && !_fini;
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(4, 6, 16, 8),
+        padding: const EdgeInsets.fromLTRB(2, 0, 12, 0),
         child: Row(children: [
           IconButton(
             onPressed: _quitter,
@@ -344,7 +344,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         ]),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(2),
           child: LinearProgressIndicator(minHeight: 3, value: avance, color: _or, backgroundColor: _trait),
@@ -352,7 +352,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       ),
       Expanded(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: _fini && !_quizFini
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(16),
@@ -391,17 +391,17 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       ),
       if (!_fini) ...[
         SizedBox(
-          height: 58,
+          height: 50,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
             child: Center(child: _sousTitre(s)),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             _rond(Icons.replay_rounded, 'Revenir au passage précédent', () => _sauter(-1)),
-            const SizedBox(width: 26),
+            const SizedBox(width: 22),
             Semantics(
               button: true,
               label: enPause ? 'Reprendre' : 'Pause',
@@ -409,14 +409,14 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
                 onTap: _basculer,
                 radius: 38,
                 child: Container(
-                  width: 64,
-                  height: 64,
+                  width: 50,
+                  height: 50,
                   decoration: const BoxDecoration(shape: BoxShape.circle, color: _or),
-                  child: Icon(enPause ? Icons.play_arrow_rounded : Icons.pause_rounded, color: _orFonce, size: 34),
+                  child: Icon(enPause ? Icons.play_arrow_rounded : Icons.pause_rounded, color: _orFonce, size: 28),
                 ),
               ),
             ),
-            const SizedBox(width: 26),
+            const SizedBox(width: 22),
             _rond(Icons.back_hand_outlined, 'Poser une question', _poserQuestion),
           ]),
         ),

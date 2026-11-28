@@ -182,21 +182,21 @@ TextStyle styleTableau(String s, [String? couleur]) {
   final c = encre(couleur ?? couleurParDefaut[s] ?? 'noir');
   switch (s) {
     case 'titre':
-      return f(fontSize: 26, color: c, fontWeight: FontWeight.bold);
+      return f(fontSize: 30, color: c, fontWeight: FontWeight.bold);
     case 'notion':
-      return f(fontSize: 22, color: c, fontWeight: FontWeight.bold);
+      return f(fontSize: 27, color: c, fontWeight: FontWeight.bold);
     case 'explication':
-      return f(fontSize: 20, color: c);
+      return f(fontSize: 24, color: c);
     case 'repere':
-      return f(fontSize: 19, color: c, fontWeight: FontWeight.bold);
+      return f(fontSize: 23, color: c, fontWeight: FontWeight.bold);
     case 'conclusion':
-      return f(fontSize: 20, color: c, fontWeight: FontWeight.bold);
+      return f(fontSize: 24, color: c, fontWeight: FontWeight.bold);
     case 'question':
       return f(fontSize: 22, color: c, fontWeight: FontWeight.bold);
     case 'brouillon':
-      return f(fontSize: 19, color: c);
+      return f(fontSize: 23, color: c);
     default:
-      return f(fontSize: 17, color: c, fontStyle: FontStyle.italic);
+      return f(fontSize: 20, color: c, fontStyle: FontStyle.italic);
   }
 }
 
@@ -207,7 +207,7 @@ const _largeurStylo = 210.0;
 const _pointeStylo = Offset(1, 41.5);
 const _largeurBrosse = 230.0;
 const _patinBrosse = Offset(175, 34.5);
-const _hauteurImage = 140.0;
+const _hauteurImage = 170.0;
 const _bandes = 5;
 const _marge = 10.0; // place pour les lettres qui dépassent (évite les lettres coupées)
 const _approche = 400; // la main arrive 0,4 s avant le mot
@@ -221,8 +221,9 @@ const dureeCercle = 700;
 const dureeEfface = 700;
 const dureeBarre = 500;
 const _retrait = 30.0;
-const _bord = 5.0;
-const _pad = 10.0;
+const _bord = 4.0;
+const _pad = 8.0;
+const _dureeZoom = 600;
 
 /// Mesure du texte : position de chaque lettre, pour que la pointe avance au rythme des lettres.
 class _Mesure {
@@ -309,6 +310,7 @@ class _LiveBoardState extends State<LiveBoard> {
   Map<String, int> _auto = const {};
   Object? _cle;
   bool _numerote = false;
+  List<List<int>> _sessions = const []; // moments où le brouillon est utilisé
   LayerLink _lien(String id) => _liens.putIfAbsent(id, LayerLink.new);
 
   _Mesure _mesure(ElementTableau e) => _cacheMesures.putIfAbsent(
@@ -366,8 +368,12 @@ class _LiveBoardState extends State<LiveBoard> {
       };
       final largeur = c.maxWidth - 2 * (_pad + _bord);
       final aBrouillon = source.values.any((e) => zoneDe(e) == 'brouillon');
-      final lPrincipal = aBrouillon ? (largeur - 17) * 0.62 : largeur;
-      final lBrouillon = aBrouillon ? (largeur - 17) - lPrincipal : 0.0;
+      // Le cours occupe toute la largeur. Le brouillon est à droite, hors champ :
+      // le tableau se dézoome pour le montrer, puis se rezoome quand il est effacé.
+      final lPrincipal = largeur;
+      final lBrouillon = aBrouillon ? largeur * 0.5 : 0.0;
+      final lVirtuelle = aBrouillon ? largeur + 17 + lBrouillon : largeur;
+      final zMin = largeur / lVirtuelle;
       final titres = source.values.where((e) => zoneDe(e) == 'titre').toList();
       var hTitre = 0.0;
       for (final e in titres) {
@@ -385,7 +391,16 @@ class _LiveBoardState extends State<LiveBoard> {
           final decal = _numerote && r.zone == 'principal' && (r.numero > 0 || r.retrait) ? _retrait : 0.0;
           r.hauteur = _hauteurRangee(r, source, mesures, (r.zone == 'brouillon' ? lBrouillon : lPrincipal) - decal);
         }
-        _auto = paginer(rangees, source, (z) => z == 'brouillon' ? hDispo - 20 : hDispo);
+        _auto = paginer(rangees, source, (z) => z == 'brouillon' ? hDispo / zMin - 20 : hDispo);
+        _sessions = [];
+        for (final r in rangees.where((x) => x.zone == 'brouillon')) {
+          final fin = r.tFin ?? (1 << 40);
+          if (_sessions.isNotEmpty && r.tDebut <= _sessions.last[1] + 1500) {
+            _sessions.last[1] = math.max(_sessions.last[1], fin);
+          } else {
+            _sessions.add([r.tDebut, fin]);
+          }
+        }
         _rangees = rangees;
         _cle = cle;
       }
@@ -394,6 +409,14 @@ class _LiveBoardState extends State<LiveBoard> {
         if (a != null && e.tEfface == null) e.tEfface = a;
       }
       final main = _mainActive(t, mesures);
+      var ouvert = 0.0;
+      for (final se in _sessions) {
+        final sortie = ((t - (se[0] - 1100)) / _dureeZoom).clamp(0.0, 1.0).toDouble();
+        final retour = ((t - (se[1] + 200)) / _dureeZoom).clamp(0.0, 1.0).toDouble();
+        ouvert = math.max(ouvert, sortie * (1 - retour));
+      }
+      final doux = ouvert * ouvert * (3 - 2 * ouvert);
+      final zoom = 1 - (1 - zMin) * doux;
 
       Widget colonne(String zone, double l) {
         final vis = [
@@ -436,7 +459,17 @@ class _LiveBoardState extends State<LiveBoard> {
               Container(height: 2, margin: const EdgeInsets.only(top: 4, bottom: 6), color: const Color(0xFFE3E6E2)),
             ],
             Expanded(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topLeft,
+                  minWidth: lVirtuelle,
+                  maxWidth: lVirtuelle,
+                  minHeight: hDispo / zMin,
+                  maxHeight: hDispo / zMin,
+                  child: Transform.scale(
+                    scale: zoom,
+                    alignment: Alignment.topLeft,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SizedBox(width: lPrincipal, child: colonne('principal', lPrincipal)),
                 if (aBrouillon) ...[
                   const SizedBox(width: 7),
@@ -453,7 +486,10 @@ class _LiveBoardState extends State<LiveBoard> {
                     ]),
                   ),
                 ],
-              ]),
+                    ]),
+                  ),
+                ),
+              ),
             ),
           ]),
         ),
