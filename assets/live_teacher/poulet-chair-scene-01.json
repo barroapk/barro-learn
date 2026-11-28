@@ -8,9 +8,8 @@
  ],
  "zones": [
   "titre",
-  "gauche",
-  "droite",
-  "bas"
+  "principal",
+  "brouillon"
  ],
  "segments": [
   {
@@ -148,7 +147,7 @@
   },
   {
    "id": "v6",
-   "texte": "Retiens bien ce petit mot : environ. Six semaines, c'est un repère, pas une règle fixe.",
+   "texte": "Retiens bien ce petit mot : environ. Six semaines, c'est à peu près quarante-deux jours. C'est un repère, pas une règle fixe.",
    "commandes": [
     {
      "type": "board.circle",
@@ -160,6 +159,35 @@
     },
     {
      "type": "board.write",
+     "id": "br-semaine",
+     "zone": "brouillon",
+     "ancre": {
+      "mot": "six"
+     },
+     "texte": "1 sem = 7 j",
+     "style": "brouillon",
+     "animation": "ecriture_manuscrite"
+    },
+    {
+     "type": "board.write",
+     "id": "br-calcul",
+     "zone": "brouillon",
+     "ancre": {
+      "mot": "quarante-deux"
+     },
+     "texte": "6 × 7 = 42 j",
+     "style": "brouillon",
+     "animation": "ecriture_manuscrite"
+    },
+    {
+     "type": "board.underline",
+     "ancre": {
+      "mot": "jours"
+     },
+     "cible": "br-calcul"
+    },
+    {
+     "type": "board.write",
      "id": "note-repere",
      "zone": "bas",
      "ancre": {
@@ -167,6 +195,13 @@
      },
      "texte": "un repère, pas une règle",
      "style": "note"
+    },
+    {
+     "type": "board.erase",
+     "ancre": {
+      "mot": "fixe"
+     },
+     "cible": "brouillon"
     }
    ]
   },
@@ -197,7 +232,7 @@
   },
   {
    "id": "v8",
-   "texte": "Une dernière chose. Les poulets élevés ensemble forment une bande. Alors, une question pour toi : combien de bandes pourrais-tu faire en une année ? Garde-la en tête, nous y répondrons plus tard.",
+   "texte": "Une dernière chose. Les poulets élevés ensemble forment une bande. Dans la prochaine leçon, nous verrons combien de bandes on peut élever en une année.",
    "pause_apres_ms": 2000,
    "commandes": [
     {
@@ -220,13 +255,13 @@
     },
     {
      "type": "board.write",
-     "id": "question",
+     "id": "suite",
      "zone": "bas",
      "ancre": {
-      "mot": "question"
+      "mot": "prochaine"
      },
-     "texte": "Combien de bandes par an ?",
-     "style": "question",
+     "texte": "Prochaine leçon : bandes par an",
+     "style": "note",
      "animation": "ecriture_manuscrite"
     }
    ]

@@ -422,12 +422,6 @@ class _QuizVueState extends State<QuizVue> with WidgetsBindingObserver, SingleTi
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         _pastille('Mini-quiz', const Color(0xFFE8F5E9), const Color(0xFF2E7D32)),
-        const SizedBox(width: 10),
-        AnimatedOpacity(
-          opacity: _parle ? 1 : 0,
-          duration: const Duration(milliseconds: 250),
-          child: const Icon(Icons.graphic_eq, color: Color(0xFF1B6CA8)),
-        ),
         const Spacer(),
         Text('${_i + 1} / ${_questions.length}', style: const TextStyle(color: Colors.black54)),
       ]),

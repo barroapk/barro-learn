@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'mise_en_page.dart';
 import 'moteur.dart';
 
 /// Un élément du tableau. Son état visible est entièrement calculé à partir du temps audio.
@@ -22,7 +23,13 @@ class ElementTableau {
     this.dureeDessin = 2000,
     this.figure,
     this.dureeFigure = 3000,
+    this.groupe,
+    this.aCote,
+    this.notion = false,
   });
+  final String? groupe; // éléments écrits sur la même ligne
+  final String? aCote; // image posée à côté d'une autre
+  final bool notion; // ouvre une notion numérotée
   final String? dessin;
   final int dureeDessin;
   final Map? figure;
@@ -42,11 +49,21 @@ class ElementTableau {
   int? tCercle;
   int? tSurligne;
   int? tEfface;
+  int? tBarre;
 }
 
 double prog(int t, int? t0, int dureeMs) => t0 == null ? 0 : ((t - t0) / dureeMs).clamp(0.0, 1.0).toDouble();
 
 List<String> _cibles(dynamic c) => c is List ? [for (final x in c) x as String] : [c as String];
+
+String? _groupe(Map c, String zone) {
+  final l = c['ligne'] as String?;
+  if (l != null) return l;
+  return zone == 'bas' ? 'bas-${c['_seg'] ?? 0}' : null;
+}
+
+bool _estNotion(Map c, String zone) =>
+    c['notion'] == true || (c['notion'] != false && c['style'] == 'notion' && zone != 'brouillon' && zone != 'titre');
 
 /// Environ 160 ms par lettre (rythme d'une main), sans jamais déborder sur le geste suivant.
 int calculerEcriture(String? texte, int ecart) {
@@ -78,6 +95,8 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
           id: id,
           genre: 'texte',
           zone: (c['zone'] ?? 'droite') as String,
+          groupe: _groupe(c, (c['zone'] ?? 'droite') as String),
+          notion: _estNotion(c, (c['zone'] ?? 'droite') as String),
           tApparition: e.tMs,
           texte: c['texte'] as String?,
           style: (c['style'] ?? 'note') as String,
@@ -89,11 +108,15 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
         els[id!] = ElementTableau(
             id: id, genre: 'image', zone: (c['zone'] ?? 'gauche') as String, tApparition: e.tMs,
             url: s.images[c['media']],
+            aCote: (c['disposition'] as String?)?.startsWith('a_cote_de:') == true
+                ? (c['disposition'] as String).substring(10)
+                : null,
             dessin: c['dessin'] as String?,
             dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 5000)) - e.tMs));
       case 'board.draw':
         els[id!] = ElementTableau(
             id: id, genre: 'fleche', zone: (c['zone'] ?? 'bas') as String, tApparition: e.tMs,
+            groupe: _groupe(c, (c['zone'] ?? 'bas') as String),
             couleur: (c['couleur'] ?? 'noir') as String);
       case 'board.figure':
         els[id!] = ElementTableau(
@@ -114,9 +137,23 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
         for (final x in _cibles(c['cible'])) {
           els[x]?.tSurligne = e.tMs;
         }
-      case 'board.erase':
+      case 'board.strike':
         for (final x in _cibles(c['cible'])) {
-          els[x]?.tEfface ??= e.tMs;
+          els[x]?.tBarre ??= e.tMs;
+        }
+      case 'board.erase':
+        final cible = c['cible'];
+        if (cible == 'brouillon' || cible == 'tout') {
+          // la brosse passe sur chaque élément, l'un après l'autre
+          var k = 0;
+          for (final x in els.values.where((y) =>
+              y.tEfface == null && (cible == 'tout' ? zoneDe(y) == 'principal' : zoneDe(y) == 'brouillon'))) {
+            x.tEfface = e.tMs + 120 * k++;
+          }
+        } else {
+          for (final x in _cibles(cible)) {
+            els[x]?.tEfface ??= e.tMs;
+          }
         }
     }
   }
@@ -125,7 +162,7 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
 
 const couleurParDefaut = {
   'titre': 'bleu_fonce', 'notion': 'rouge', 'explication': 'bleu', 'repere': 'noir',
-  'conclusion': 'vert', 'question': 'violet', 'note': 'gris',
+  'conclusion': 'vert', 'question': 'violet', 'note': 'gris', 'brouillon': 'gris',
 };
 const _encres = {
   'bleu_fonce': Color(0xFF0D3B66), 'rouge': Color(0xFFD1495B), 'bleu': Color(0xFF1B6CA8),
@@ -156,6 +193,8 @@ TextStyle styleTableau(String s, [String? couleur]) {
       return f(fontSize: 20, color: c, fontWeight: FontWeight.bold);
     case 'question':
       return f(fontSize: 22, color: c, fontWeight: FontWeight.bold);
+    case 'brouillon':
+      return f(fontSize: 19, color: c);
     default:
       return f(fontSize: 17, color: c, fontStyle: FontStyle.italic);
   }
@@ -180,6 +219,10 @@ const dureeFleche = 600;
 const dureeSouligne = 500;
 const dureeCercle = 700;
 const dureeEfface = 700;
+const dureeBarre = 500;
+const _retrait = 30.0;
+const _bord = 5.0;
+const _pad = 10.0;
 
 /// Mesure du texte : position de chaque lettre, pour que la pointe avance au rythme des lettres.
 class _Mesure {
@@ -245,9 +288,12 @@ Offset _pointeImage(double p, Size s) {
 /// Le tableau. `elements` contient aussi les gestes des 0,4 s à venir (invisibles),
 /// pour que la main puisse arriver avant le mot.
 class LiveBoard extends StatefulWidget {
-  const LiveBoard({super.key, required this.elements, required this.t, this.dessins = const {}, this.nbImages = 0});
+  const LiveBoard({super.key, required this.elements, required this.t, this.plan, this.dessins = const {}, this.nbImages = 0});
   final int nbImages;
   final Map<String, ElementTableau> elements;
+
+  /// Tous les éléments de la leçon (pour réserver les places et numéroter). Absent : tableau libre.
+  final Map<String, ElementTableau>? plan;
   final Map<String, Dessin> dessins;
   final int t;
 
@@ -257,63 +303,157 @@ class LiveBoard extends StatefulWidget {
 
 class _LiveBoardState extends State<LiveBoard> {
   final _liens = <String, LayerLink>{};
-  Size _tailleFigure = Size.zero;
+  final _cacheMesures = <String, _Mesure>{};
+  final _tailles = <String, Size>{};
+  List<Rangee> _rangees = const [];
+  Map<String, int> _auto = const {};
+  Object? _cle;
+  bool _numerote = false;
   LayerLink _lien(String id) => _liens.putIfAbsent(id, LayerLink.new);
 
-  Iterable<ElementTableau> _zone(String z) => widget.elements.values.where((e) => e.zone == z);
+  _Mesure _mesure(ElementTableau e) => _cacheMesures.putIfAbsent(
+      '${e.id}|${e.texte}|${e.style}|${e.couleur}', () => _Mesure(e.texte ?? '', styleTableau(e.style, e.couleur)));
+
+  Size _naturelle(ElementTableau e, Map<String, _Mesure> m) =>
+      e.genre == 'texte' ? m[e.id]!.boite : (e.genre == 'fleche' ? const Size(48, 24) : const Size(40, 40));
+
+  double _hauteurRangee(Rangee r, Map<String, ElementTableau> src, Map<String, _Mesure> m, double w) {
+    final els = [for (final id in r.ids) if (src[id] != null) src[id]!];
+    if (els.isEmpty) return 0;
+    if (r.genre == 'images') {
+      final n = els.length;
+      final lw = (w - 8 * (n - 1)) / n;
+      final h = math.min(_hauteurImage, lw * 0.95);
+      for (final e in els) {
+        _tailles[e.id] = Size(lw, h);
+      }
+      return h;
+    }
+    if (r.genre == 'ligne') {
+      var lw = 0.0;
+      var hh = 0.0;
+      for (var i = 0; i < els.length; i++) {
+        final s = _naturelle(els[i], m);
+        lw += s.width + (i > 0 ? 6 : 0);
+        hh = math.max(hh, s.height);
+      }
+      r.largeurNaturelle = lw;
+      r.hauteurNaturelle = hh;
+      return hh * math.min(1.0, w / lw);
+    }
+    final e = els.first;
+    if (e.genre == 'figure') {
+      final s = Size(w, math.min(200.0, w * 0.62));
+      _tailles[e.id] = s;
+      return s.height;
+    }
+    final s = _naturelle(e, m);
+    return s.height * math.min(1.0, w / s.width);
+  }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       final t = widget.t;
-      final images = _zone('gauche').where((e) => e.genre == 'image').toList();
-      final interieur = c.maxWidth - 24 - 32;
-      final n = math.max(images.length, widget.nbImages);
-      final tailleImage = Size(n == 0 ? 0 : interieur / n - 8, _hauteurImage);
-      _tailleFigure = Size(interieur, 200);
+      final els = widget.elements;
+      final plan = widget.plan;
+      final source = plan ?? els;
       final mesures = <String, _Mesure>{
-        for (final e in widget.elements.values)
-          if (e.genre == 'texte') e.id: _Mesure(e.texte ?? '', styleTableau(e.style, e.couleur)),
+        for (final e in source.values)
+          if (e.genre == 'texte') e.id: _mesure(e),
+        for (final e in els.values)
+          if (e.genre == 'texte') e.id: _mesure(e),
       };
-      final main = _mainActive(t, mesures, tailleImage);
+      final largeur = c.maxWidth - 2 * (_pad + _bord);
+      final aBrouillon = source.values.any((e) => zoneDe(e) == 'brouillon');
+      final lPrincipal = aBrouillon ? (largeur - 17) * 0.62 : largeur;
+      final lBrouillon = aBrouillon ? (largeur - 17) - lPrincipal : 0.0;
+      final titres = source.values.where((e) => zoneDe(e) == 'titre').toList();
+      var hTitre = 0.0;
+      for (final e in titres) {
+        final b = mesures[e.id]!.boite;
+        hTitre = math.max(hTitre, b.height * math.min(1.0, largeur / b.width));
+      }
+      final hEntete = titres.isEmpty ? 0.0 : hTitre + 12;
+      final hDispo = c.maxHeight - 2 * (_pad + _bord) - hEntete;
+      final cle = Object.hash(plan == null ? 0 : identityHashCode(plan), c.maxWidth, c.maxHeight);
+      if (plan == null || cle != _cle) {
+        _tailles.clear();
+        final rangees = construireRangees(source.values, numeroter: plan != null);
+        _numerote = rangees.any((r) => r.numero > 0);
+        for (final r in rangees) {
+          final decal = _numerote && r.zone == 'principal' && (r.numero > 0 || r.retrait) ? _retrait : 0.0;
+          r.hauteur = _hauteurRangee(r, source, mesures, (r.zone == 'brouillon' ? lBrouillon : lPrincipal) - decal);
+        }
+        _auto = paginer(rangees, source, (z) => z == 'brouillon' ? hDispo - 20 : hDispo);
+        _rangees = rangees;
+        _cle = cle;
+      }
+      for (final e in els.values) {
+        final a = _auto[e.id];
+        if (a != null && e.tEfface == null) e.tEfface = a;
+      }
+      final main = _mainActive(t, mesures);
+
+      Widget colonne(String zone, double l) {
+        final vis = [
+          for (final r in _rangees)
+            if (r.zone == zone && r.ids.any(els.containsKey) && (r.tFin == null || t < r.tFin!)) r,
+        ];
+        return SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < vis.length; i++) ...[
+              if (i > 0) SizedBox(height: vis[i].numero > 0 ? ecartNotion : ecartRangee),
+              _rangee(vis[i], mesures, t, l),
+            ],
+          ]),
+        );
+      }
+
       return Stack(clipBehavior: Clip.none, children: [
         Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(_pad),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFDDE3DF)),
-            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))],
+            color: const Color(0xFFFBFBF8),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFC9CFCB), width: _bord),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(child: Wrap(children: [for (final e in _zone('titre')) _vue(e, mesures, t)])),
-            const SizedBox(height: 12),
-            if (images.isNotEmpty)
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (titres.isNotEmpty) ...[
               SizedBox(
-                height: _hauteurImage,
-                child: Row(children: [
-                  for (final e in images)
-                    Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _image(e, t, tailleImage)),
-                ]),
-              ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final e in _zone('droite')) _vue(e, mesures, t),
-                    for (final e in _zone('centre')) _figure(e, t, _tailleFigure),
-                  ],
+                height: hTitre,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      for (final e in titres)
+                        if (els[e.id] != null) _vue(els[e.id]!, mesures, t),
+                    ]),
+                  ),
                 ),
               ),
-            ),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 4,
-              runSpacing: 4,
-              children: [for (final e in _zone('bas')) _vue(e, mesures, t)],
+              Container(height: 2, margin: const EdgeInsets.only(top: 4, bottom: 6), color: const Color(0xFFE3E6E2)),
+            ],
+            Expanded(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(width: lPrincipal, child: colonne('principal', lPrincipal)),
+                if (aBrouillon) ...[
+                  const SizedBox(width: 7),
+                  const SizedBox(width: 2, child: CustomPaint(painter: _Pointilles())),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: lBrouillon,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const SizedBox(
+                        height: 20,
+                        child: Text('Brouillon', style: TextStyle(fontSize: 12, color: Color(0xFF8A938F))),
+                      ),
+                      Expanded(child: colonne('brouillon', lBrouillon)),
+                    ]),
+                  ),
+                ],
+              ]),
             ),
           ]),
         ),
@@ -338,13 +478,82 @@ class _LiveBoardState extends State<LiveBoard> {
     });
   }
 
-  List<_Geste> _gestes(Map<String, _Mesure> m, Size tailleImage) {
+  Widget _rangee(Rangee r, Map<String, _Mesure> m, int t, double l) {
+    final els = widget.elements;
+    final decal = _numerote && r.zone == 'principal' && (r.numero > 0 || r.retrait) ? _retrait : 0.0;
+    final w = l - decal;
+    final h = r.hauteur;
+    Widget contenu;
+    if (r.genre == 'images') {
+      final n = r.ids.length;
+      final lw = (w - 8 * (n - 1)) / n;
+      contenu = Row(children: [
+        for (var i = 0; i < n; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          SizedBox(width: lw, height: h, child: els[r.ids[i]] == null ? null : _image(els[r.ids[i]]!, t, Size(lw, h))),
+        ],
+      ]);
+    } else if (r.genre == 'ligne') {
+      final presents = [for (final id in r.ids) if (els[id] != null) els[id]!];
+      contenu = FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: r.largeurNaturelle,
+          height: r.hauteurNaturelle,
+          child: Row(children: [
+            for (var i = 0; i < presents.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              _vue(presents[i], m, t),
+            ],
+          ]),
+        ),
+      );
+    } else {
+      final e = els[r.ids.first];
+      if (e == null) {
+        contenu = const SizedBox.shrink();
+      } else if (e.genre == 'figure') {
+        contenu = _figure(e, t, Size(w, h));
+      } else {
+        contenu = FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _vue(e, m, t));
+      }
+    }
+    Widget ligne = SizedBox(width: w, height: h, child: contenu);
+    if (decal > 0) {
+      final notion = r.numero > 0 ? els[r.ids.first] : null;
+      ligne = Row(children: [
+        SizedBox(
+          width: decal,
+          child: notion == null ? null : Align(alignment: Alignment.centerLeft, child: _pastille(r.numero, notion, t)),
+        ),
+        ligne,
+      ]);
+    }
+    return ligne;
+  }
+
+  Widget _pastille(int n, ElementTableau e, int t) {
+    final o = prog(t, e.tApparition, 300) * (1 - prog(t, e.tEfface, dureeEfface));
+    return Opacity(
+      opacity: o,
+      child: Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFB9C2BD), width: 1.5)),
+        child: Text('$n', style: const TextStyle(fontSize: 12, color: Color(0xFF5F6B66), fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
+  List<_Geste> _gestes(Map<String, _Mesure> m) {
     final g = <_Geste>[];
     for (final e in widget.elements.values) {
       if (e.tEfface != null) {
         final b = e.genre == 'texte'
             ? m[e.id]!.boite
-            : (e.genre == 'image' ? tailleImage : (e.genre == 'figure' ? _tailleFigure : const Size(48, 24)));
+            : (e.genre == 'fleche' ? const Size(48, 24) : (_tailles[e.id] ?? const Size(120, 120)));
         g.add(_Geste(e.id, e.tEfface!, dureeEfface, true, 'noir',
             (p) => Offset(b.width * (0.5 + 0.45 * math.sin(p * math.pi * 5)), b.height * p)));
       }
@@ -356,6 +565,9 @@ class _LiveBoardState extends State<LiveBoard> {
           g.add(_Geste(e.id, e.tSouligne!, dureeSouligne, false, e.marque,
               (p) => Offset(4 + (b.width - 8) * p, b.height - 2)));
         }
+        if (e.tBarre != null) {
+          g.add(_Geste(e.id, e.tBarre!, dureeBarre, false, 'rouge', (p) => Offset(4 + (b.width - 8) * p, b.height / 2)));
+        }
         if (e.tCercle != null) {
           g.add(_Geste(e.id, e.tCercle!, dureeCercle, false, e.marque, (p) {
             final a = -math.pi / 2 + 2 * math.pi * p;
@@ -365,12 +577,14 @@ class _LiveBoardState extends State<LiveBoard> {
       } else if (e.genre == 'image') {
         final d = e.dessin == null ? null : widget.dessins[e.dessin];
         if (d != null) {
-          g.add(_Geste(e.id, e.tApparition, e.dureeDessin, false, 'noir', (p) => _versBoite(d, d.pointe(p), tailleImage)));
+          final ti = _tailles[e.id] ?? const Size(120, 120);
+          g.add(_Geste(e.id, e.tApparition, e.dureeDessin, false, 'noir', (p) => _versBoite(d, d.pointe(p), ti)));
         } else {
-          g.add(_Geste(e.id, e.tApparition, dureeImage, false, 'noir', (p) => _pointeImage(p, tailleImage)));
+          final ti = _tailles[e.id] ?? const Size(120, 120);
+          g.add(_Geste(e.id, e.tApparition, dureeImage, false, 'noir', (p) => _pointeImage(p, ti)));
         }
       } else if (e.genre == 'figure' && e.figure != null) {
-        final f = construireFigure(e.figure!, _tailleFigure);
+        final f = construireFigure(e.figure!, _tailles[e.id] ?? const Size(260, 160));
         g.add(_Geste(e.id, e.tApparition, e.dureeFigure, false, 'noir', f.pointe));
       } else if (e.genre == 'fleche') {
         g.add(_Geste(e.id, e.tApparition, dureeFleche, false, e.couleur, (p) => Offset(4 + 40 * p, 12)));
@@ -380,11 +594,11 @@ class _LiveBoardState extends State<LiveBoard> {
   }
 
   /// La main : arrive 0,4 s avant le geste avec le bon outil, suit le geste, puis repart.
-  _Main? _mainActive(int t, Map<String, _Mesure> m, Size tailleImage) {
+  _Main? _mainActive(int t, Map<String, _Mesure> m) {
     _Main? meilleur;
     var priorite = -1;
     var debut = -1;
-    for (final g in _gestes(m, tailleImage)) {
+    for (final g in _gestes(m)) {
       int p;
       Offset point;
       if (t >= g.t0 && t <= g.t1) {
@@ -481,8 +695,8 @@ class _LiveBoardState extends State<LiveBoard> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: CustomPaint(
-          foregroundPainter:
-              _Marques(prog(t, e.tSouligne, dureeSouligne), prog(t, e.tCercle, dureeCercle), encre(e.marque)),
+          foregroundPainter: _Marques(prog(t, e.tSouligne, dureeSouligne), prog(t, e.tCercle, dureeCercle),
+              encre(e.marque), prog(t, e.tBarre, dureeBarre)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Opacity(opacity: opacite, child: texte),
@@ -490,17 +704,7 @@ class _LiveBoardState extends State<LiveBoard> {
         ),
       );
     }
-    return Opacity(
-      opacity: visible,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: CompositedTransformTarget(link: _lien(e.id), child: boite),
-        ),
-      ),
-    );
+    return Opacity(opacity: visible, child: CompositedTransformTarget(link: _lien(e.id), child: boite));
   }
 }
 
@@ -544,7 +748,8 @@ class _ClipBandes extends CustomClipper<Path> {
 }
 
 class _Marques extends CustomPainter {
-  _Marques(this.souligne, this.cercle, this.couleur);
+  _Marques(this.souligne, this.cercle, this.couleur, [this.barre = 0]);
+  final double barre;
   final double souligne;
   final double cercle;
   final Color couleur;
@@ -559,13 +764,39 @@ class _Marques extends CustomPainter {
     if (souligne > 0) {
       canvas.drawLine(Offset(4, size.height - 2), Offset(4 + (size.width - 8) * souligne, size.height - 2), p);
     }
+    if (barre > 0) {
+      final r = Paint()
+        ..color = encre('rouge')
+        ..strokeWidth = 2.8
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(4, size.height / 2), Offset(4 + (size.width - 8) * barre, size.height / 2), r);
+    }
     if (cercle > 0) {
       canvas.drawArc(Rect.fromLTWH(-2, -2, size.width + 4, size.height + 4), -math.pi / 2, 2 * math.pi * cercle, false, p);
     }
   }
 
   @override
-  bool shouldRepaint(_Marques old) => old.souligne != souligne || old.cercle != cercle || old.couleur != couleur;
+  bool shouldRepaint(_Marques old) =>
+      old.souligne != souligne || old.cercle != cercle || old.couleur != couleur || old.barre != barre;
+}
+
+/// Trait vertical en pointillé entre le tableau principal et le brouillon.
+class _Pointilles extends CustomPainter {
+  const _Pointilles();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0xFFB9C2BD)
+      ..strokeWidth = 2;
+    for (var y = 0.0; y < size.height; y += 10) {
+      canvas.drawLine(Offset(1, y), Offset(1, math.min(y + 5, size.height)), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Pointilles old) => false;
 }
 
 class _Fleche extends CustomPainter {

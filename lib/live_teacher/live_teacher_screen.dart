@@ -24,6 +24,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   final _player = AudioPlayer();
   late final Ticker _ticker = createTicker((_) => _tick());
   ScenePrete? _scene;
+  Map<String, ElementTableau>? _plan;
   String? _voix;
   String? _erreur;
   bool _chargement = false;
@@ -101,6 +102,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       }
       setState(() {
         _scene = scene;
+        _plan = etatTableau(scene, 1 << 40);
         _chargement = false;
       });
       if (!_ticker.isActive) _ticker.start();
@@ -191,49 +193,58 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     _player.play();
   }
 
+  /// Retour à l'accueil : le cours est mis en pause et la position sauvegardée.
+  Future<void> _quitter() async {
+    await _player.pause();
+    await _sauver();
+    if (mounted) setState(() => _scene = null);
+  }
+
+  static const _vert = Color(0xFF0E3B2E);
+  static const _vertClair = Color(0xFF185C47);
+  static const _trait = Color(0xFF2C6B57);
+  static const _or = Color(0xFFF2B544);
+  static const _orFonce = Color(0xFF5A3A00);
+  static const _texteDoux = Color(0xFFCFE8DD);
+
   @override
   Widget build(BuildContext context) {
     final s = _scene;
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F4),
+      backgroundColor: _vert,
       body: SafeArea(child: s == null ? _accueil() : _cours(s)),
-      floatingActionButton: s != null && !_fini
-          ? FloatingActionButton.extended(
-              onPressed: _poserQuestion,
-              icon: const Icon(Icons.help_outline),
-              label: const Text('Poser une question'),
-            )
-          : null,
     );
   }
 
   Widget _accueil() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(28),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('BARRO Live Teacher', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          const Text("Qu'est-ce qu'un poulet de chair ?", style: TextStyle(fontSize: 16)),
-          const SizedBox(height: 28),
+          const Text('BARRO', style: TextStyle(color: _or, fontSize: 14, letterSpacing: 4, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 14),
+          const Text("Qu'est-ce qu'un poulet de chair ?",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w600, height: 1.25)),
+          const SizedBox(height: 32),
           if (_chargement)
-            const CircularProgressIndicator()
+            const CircularProgressIndicator(color: _or)
           else ...[
             if (_erreur != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+                child: Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFB4A9))),
               ),
             FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: _or,
+                foregroundColor: _orFonce,
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
               onPressed: () => _demarrer(voixProfesseur),
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Commencer le cours'),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Pendant le cours : touche le centre pour mettre en pause,\nla gauche pour revenir, la droite pour avancer.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.black54, fontSize: 13),
             ),
           ],
         ]),
@@ -241,68 +252,190 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     );
   }
 
+  /// Sous-titres : la phrase en cours, le mot prononcé surligné.
+  Widget _sousTitre(ScenePrete s) {
+    var i = 0;
+    for (var k = 0; k < s.segments.length; k++) {
+      if (s.segments[k].debutMs <= _t) i = k;
+    }
+    final seg = s.segments[i];
+    final jetons = seg.texte.split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+    final estMot = RegExp(r"[0-9A-Za-zÀ-ÿœŒ]");
+    final rang = <int>[];
+    var n = 0;
+    for (final j in jetons) {
+      rang.add(estMot.hasMatch(j) ? n++ : -1);
+    }
+    var courant = -1;
+    if (n == seg.mots.length) {
+      for (var k = 0; k < seg.mots.length; k++) {
+        if (seg.mots[k].debutMs <= _t) courant = k;
+      }
+    }
+    final phrases = <List<int>>[[]];
+    for (var k = 0; k < jetons.length; k++) {
+      phrases.last.add(k);
+      if (RegExp(r'[.!?:]$').hasMatch(jetons[k]) && k < jetons.length - 1) phrases.add([]);
+    }
+    var phrase = phrases.first;
+    for (final ph in phrases) {
+      if (ph.any((k) => rang[k] >= 0 && rang[k] <= courant)) phrase = ph;
+    }
+    return RichText(
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      text: TextSpan(
+        style: const TextStyle(color: _texteDoux, fontSize: 15.5, height: 1.45),
+        children: [
+          for (final k in phrase) ...[
+            TextSpan(
+              text: jetons[k],
+              style: rang[k] >= 0 && rang[k] == courant
+                  ? TextStyle(color: Colors.white, background: Paint()..color = _vertClair)
+                  : null,
+            ),
+            if (k != phrase.last) const TextSpan(text: ' '),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _rond(IconData icone, String libelle, VoidCallback onTap) {
+    return Semantics(
+      button: true,
+      label: libelle,
+      child: Tooltip(
+        message: libelle,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 30,
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _trait, width: 1.4)),
+            child: Icon(icone, color: _texteDoux, size: 22),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _cours(ScenePrete s) {
     final etat = etatTableau(s, _t + 400);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: _toucher,
-      child: Stack(children: [
-        Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-            child: Row(children: [
-              for (final seg in s.segments)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        minHeight: 4,
-                        value: ((_t - seg.debutMs) / seg.dureeMs).clamp(0.0, 1.0).toDouble(),
-                        backgroundColor: Colors.black12,
+    final avance = s.dureeMs == 0 ? 0.0 : (_t / s.dureeMs).clamp(0.0, 1.0).toDouble();
+    final enPause = !_player.playing && !_fini;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 16, 8),
+        child: Row(children: [
+          IconButton(
+            onPressed: _quitter,
+            tooltip: 'Quitter le cours',
+            icon: const Icon(Icons.chevron_left_rounded, color: _texteDoux, size: 28),
+          ),
+          Expanded(
+            child: Text(s.titre,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LinearProgressIndicator(minHeight: 3, value: avance, color: _or, backgroundColor: _trait),
+        ),
+      ),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: _fini && !_quizFini
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: ColoredBox(
+                    color: const Color(0xFFF3F6F4),
+                    child: QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, onFin: () => setState(() => _quizFini = true)),
+                  ),
+                )
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: _toucher,
+                  child: Stack(children: [
+                    Positioned.fill(
+                      child: LiveBoard(
+                        elements: etat,
+                        t: _t,
+                        plan: _plan,
+                        dessins: s.dessins,
                       ),
                     ),
-                  ),
+                    if (enPause)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Center(child: Icon(Icons.play_arrow_rounded, size: 64, color: Colors.white)),
+                          ),
+                        ),
+                      ),
+                  ]),
                 ),
-            ]),
+        ),
+      ),
+      if (!_fini) ...[
+        SizedBox(
+          height: 58,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: Center(child: _sousTitre(s)),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(children: [
-              Expanded(child: Text(s.titre, style: const TextStyle(fontWeight: FontWeight.w600))),
-              Text(nomProfesseur, style: const TextStyle(color: Colors.black54)),
-            ]),
-          ),
-          Expanded(child: _fini && !_quizFini ? QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, onFin: () => setState(() => _quizFini = true)) : LiveBoard(elements: etat, t: _t, dessins: s.dessins, nbImages: s.evenements.where((e) => e.cmd['type'] == 'media.show').length)),
-          if (_fini && _quizFini)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Column(children: [
-                Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                  FilledButton(onPressed: _recommencer, child: const Text('Recommencer')),
-                ]),
-              ]),
-            ),
-          const SizedBox(height: 12),
-        ]),
-        if (!_player.playing && !_fini)
-          Positioned.fill(
-            child: ColoredBox(
-              color: Colors.black38,
-              child: Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: const [
-                  Icon(Icons.pause_circle_filled, size: 72, color: Colors.white),
-                  SizedBox(height: 8),
-                  Text('En pause — touche le centre pour reprendre',
-                      style: TextStyle(color: Colors.white, fontSize: 16)),
-                  SizedBox(height: 6),
-                  Text('◀ revenir          avancer ▶', style: TextStyle(color: Colors.white70, fontSize: 14)),
-                ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            _rond(Icons.replay_rounded, 'Revenir au passage précédent', () => _sauter(-1)),
+            const SizedBox(width: 26),
+            Semantics(
+              button: true,
+              label: enPause ? 'Reprendre' : 'Pause',
+              child: InkResponse(
+                onTap: _basculer,
+                radius: 38,
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: _or),
+                  child: Icon(enPause ? Icons.play_arrow_rounded : Icons.pause_rounded, color: _orFonce, size: 34),
+                ),
               ),
             ),
+            const SizedBox(width: 26),
+            _rond(Icons.back_hand_outlined, 'Poser une question', _poserQuestion),
+          ]),
+        ),
+      ] else if (_quizFini)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _or,
+              side: const BorderSide(color: _or),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            ),
+            onPressed: _recommencer,
+            icon: const Icon(Icons.replay_rounded),
+            label: const Text('Revoir le cours'),
           ),
-      ]),
-    );
+        )
+      else
+        const SizedBox(height: 12),
+    ]);
   }
 }

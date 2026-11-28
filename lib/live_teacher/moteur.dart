@@ -78,8 +78,17 @@ class Evenement {
   final Map<String, dynamic> cmd;
 }
 
+/// Un mot prononcé, avec son instant de début dans la leçon (pour les sous-titres).
+class MotDit {
+  const MotDit(this.texte, this.debutMs);
+  final String texte;
+  final int debutMs;
+}
+
 class SegmentPret {
-  SegmentPret(this.id, this.audioUrl, this.debutMs, this.dureeMs);
+  SegmentPret(this.id, this.audioUrl, this.debutMs, this.dureeMs, {this.texte = '', this.mots = const []});
+  final String texte;
+  final List<MotDit> mots;
   final String id;
   final String audioUrl;
   final int debutMs;
@@ -96,14 +105,20 @@ class ScenePrete {
   int get dureeMs => segments.isEmpty ? 0 : segments.last.debutMs + segments.last.dureeMs;
 }
 
+/// Prépare la scène. Si le catalogue en cache est périmé (nouvelle version de la voix),
+/// on recommence une fois avec le catalogue frais : jamais d'erreur après une mise à jour.
 Future<ScenePrete> preparerScene(String asset, String voix) async {
   final scene = jsonDecode(await rootBundle.loadString(asset)) as Map<String, dynamic>;
   final cats = await Future.wait([lireJsonWeb(catalogueVoix), lireJsonWeb(catalogueImages)]);
-  var catVoix = cats[0] as List;
-  if (!catVoix.any((c) => c['scene'] == scene['scene'] && c['voix'] == voix)) {
-    catVoix = await lireJsonFrais(catalogueVoix) as List;
+  try {
+    return await _assembler(scene, voix, cats[0] as List, cats[1] as List);
+  } catch (_) {
+    final frais = await Future.wait([lireJsonFrais(catalogueVoix), lireJsonFrais(catalogueImages)]);
+    return _assembler(scene, voix, frais[0] as List, frais[1] as List);
   }
-  final catImages = cats[1] as List;
+}
+
+Future<ScenePrete> _assembler(Map<String, dynamic> scene, String voix, List catVoix, List catImages) async {
   final images = <String, String>{};
   for (final c in catImages) {
     if (c['actif'] == true) images[c['id'] as String] = c['url'] as String;
@@ -132,6 +147,7 @@ Future<ScenePrete> preparerScene(String asset, String voix) async {
     final reperes = donnees['reperes'] as List;
     final mots = [for (final r in reperes) normaliser(r['texte'] as String)];
     for (final cmd in seg['commandes'] as List) {
+      (cmd as Map)['_seg'] = si;
       var t = -1;
       final ancre = cmd['ancre'];
       if (ancre == null) t = 0;
@@ -153,7 +169,9 @@ Future<ScenePrete> preparerScene(String asset, String voix) async {
       evenements.add(Evenement(debut + t, ordre++, Map<String, dynamic>.from(cmd as Map)));
     }
     final duree = donnees['duree_ms'] as int;
-    segments.add(SegmentPret(seg['id'] as String, entree['audio'] as String, debut, duree));
+    segments.add(SegmentPret(seg['id'] as String, entree['audio'] as String, debut, duree,
+        texte: (seg['texte'] ?? '') as String,
+        mots: [for (final r in reperes) MotDit(r['texte'] as String, debut + (r['debut_ms'] as int))]));
     debut += duree;
   }
   evenements.sort((a, b) => a.tMs != b.tMs ? a.tMs.compareTo(b.tMs) : a.ordre.compareTo(b.ordre));
