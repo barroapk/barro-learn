@@ -105,6 +105,34 @@ class ScenePrete {
   int get dureeMs => segments.isEmpty ? 0 : segments.last.debutMs + segments.last.dureeMs;
 }
 
+/// Voix de relais (gratuite) tant que Nicolas n'a pas enregistré toute la leçon.
+const voixRelais = 'henri';
+
+/// Voix d'une leçon : Nicolas si tous ses segments (cours, quiz, questions) existent avec sa voix,
+/// sinon Henri pour toute la leçon. Jamais deux voix dans une même leçon.
+Future<String> voixDeLaLecon(List<String> assets) async {
+  final besoins = <String>[];
+  for (final a in assets) {
+    final d = jsonDecode(await rootBundle.loadString(a)) as Map;
+    for (final seg in d['segments'] as List) {
+      besoins.add('${d['scene']}|${seg['id']}');
+    }
+  }
+  bool complet(List cat) {
+    final dispo = {
+      for (final c in cat)
+        if (c['voix'] == voixProfesseur && c['actif'] == true) '${c['scene']}|${c['segment']}',
+    };
+    return besoins.every(dispo.contains);
+  }
+
+  if (complet(await lireJsonWeb(catalogueVoix) as List)) return voixProfesseur;
+  try {
+    if (complet(await lireJsonFrais(catalogueVoix) as List)) return voixProfesseur;
+  } catch (_) {}
+  return voixRelais;
+}
+
 /// Prépare la scène. Si le catalogue en cache est périmé (nouvelle version de la voix),
 /// on recommence une fois avec le catalogue frais : jamais d'erreur après une mise à jour.
 Future<ScenePrete> preparerScene(String asset, String voix) async {

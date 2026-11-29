@@ -75,6 +75,19 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     }
   }
 
+  /// Nicolas si la leçon entière existe avec sa voix, sinon Henri en relais.
+  Future<void> _lancer() async {
+    setState(() {
+      _chargement = true;
+      _erreur = null;
+    });
+    var voix = voixProfesseur;
+    try {
+      voix = await voixDeLaLecon(const [sceneAsset, quizAsset, questionsAsset]);
+    } catch (_) {}
+    await _demarrer(voix);
+  }
+
   Future<void> _demarrer(String voix) async {
     setState(() {
       _voix = voix;
@@ -242,7 +255,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
                 padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
                 textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
-              onPressed: () => _demarrer(voixProfesseur),
+              onPressed: _lancer,
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Commencer le cours'),
             ),
