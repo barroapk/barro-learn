@@ -354,13 +354,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: _fini && !_quizFini
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: ColoredBox(
-                    color: const Color(0xFFF3F6F4),
-                    child: QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, onFin: () => setState(() => _quizFini = true)),
-                  ),
-                )
+              ? QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, onFin: () => setState(() => _quizFini = true))
               : GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapUp: _toucher,

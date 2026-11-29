@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'couleurs.dart';
 import 'moteur.dart';
 import 'tableau.dart';
 
@@ -327,13 +328,13 @@ class _QuizVueState extends State<QuizVue> with WidgetsBindingObserver, SingleTi
     if (_erreur != null) {
       contenu = Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_erreur!, textAlign: TextAlign.center),
+          Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
           const SizedBox(height: 12),
           FilledButton(onPressed: widget.onFin, child: const Text('Continuer')),
         ]),
       );
     } else if (!_pret) {
-      contenu = const Center(child: CircularProgressIndicator());
+      contenu = const Center(child: CircularProgressIndicator(color: orBarro));
     } else {
       contenu = switch (_mode) {
         _Mode.questions => _vueQuestion(),
@@ -343,8 +344,9 @@ class _QuizVueState extends State<QuizVue> with WidgetsBindingObserver, SingleTi
       };
     }
     if (_mode == _Mode.explication && _erreur == null && _pret) return contenu;
+    if (_erreur != null || !_pret) return contenu;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
+      margin: const EdgeInsets.symmetric(horizontal: 6),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -635,36 +637,45 @@ class _QuizVueState extends State<QuizVue> with WidgetsBindingObserver, SingleTi
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(children: [
-            const Icon(Icons.school, color: Color(0xFF1B6CA8)),
+            const Icon(Icons.school, color: orBarro),
             const SizedBox(width: 8),
             const Expanded(
-              child: Text("Le professeur t'explique", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              child: Text("Le professeur t'explique",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
             ),
-            IconButton(onPressed: _fermerExplication, icon: const Icon(Icons.close)),
+            IconButton(onPressed: _fermerExplication, icon: const Icon(Icons.close, color: texteDouxBarro)),
           ]),
         ),
-        Expanded(child: LiveBoard(elements: etatTableau(s, _tExp + 400), t: _tExp)),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: LiveBoard(elements: etatTableau(s, _tExp + 400), t: _tExp),
+          ),
+        ),
         const SizedBox(height: 12),
         if (_expFinie)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('Tu as compris ?',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(
                   child: OutlinedButton(
-                      onPressed: () => _expliquer(autrement: true), child: const Text('Explique autrement')),
+                      style: boutonClair,
+                      onPressed: () => _expliquer(autrement: true),
+                      child: const Text('Explique autrement')),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: FilledButton(onPressed: _fermerExplication, child: const Text("Oui, j'ai compris"))),
+                Expanded(
+                    child: FilledButton(
+                        style: boutonOr, onPressed: _fermerExplication, child: const Text("Oui, j'ai compris"))),
               ]),
             ]),
           )
         else
-          Text(_player.playing ? 'Touche le tableau pour mettre en pause' : 'En pause — touche pour reprendre',
-              textAlign: TextAlign.center, style: const TextStyle(color: Colors.black45)),
+          indicateurPause(_player.playing),
         const SizedBox(height: 8),
       ]),
     );

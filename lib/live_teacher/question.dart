@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:just_audio/just_audio.dart';
 
+import 'couleurs.dart';
 import 'moteur.dart';
 import 'tableau.dart';
 
@@ -186,7 +187,7 @@ class _QuestionEleveState extends State<QuestionEleve> with WidgetsBindingObserv
     } else {
       corps = _tableau();
     }
-    return Scaffold(backgroundColor: const Color(0xFFF3F6F4), body: SafeArea(child: corps));
+    return Scaffold(backgroundColor: vertBarro, body: SafeArea(child: corps));
   }
 
   Widget _liste() {
@@ -194,20 +195,22 @@ class _QuestionEleveState extends State<QuestionEleve> with WidgetsBindingObserv
       padding: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Icon(Icons.help_outline, color: Color(0xFF1B6CA8), size: 28),
+          const Icon(Icons.back_hand_outlined, color: orBarro, size: 26),
           const SizedBox(width: 10),
-          const Expanded(child: Text('Ta question', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
-          IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
+          const Expanded(
+              child: Text('Ta question', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white))),
+          IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close, color: texteDouxBarro)),
         ]),
         const SizedBox(height: 4),
-        const Text('Choisis une question sur ce que tu viens d\'apprendre.', style: TextStyle(color: Colors.black54)),
+        const Text('Choisis une question sur ce que tu viens d\'apprendre.', style: TextStyle(color: texteDouxBarro)),
         const SizedBox(height: 18),
         Expanded(
           child: ListView(children: [
             if (_questions.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(12),
-                child: Text('Avance encore un peu dans le cours : les questions arrivent avec les notions.'),
+                child: Text('Avance encore un peu dans le cours : les questions arrivent avec les notions.',
+                    style: TextStyle(color: texteDouxBarro)),
               ),
             for (final q in _questions)
               Padding(
@@ -237,21 +240,22 @@ class _QuestionEleveState extends State<QuestionEleve> with WidgetsBindingObserv
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF1F0),
+                color: vertClairBarro,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Row(children: [
-                Icon(Icons.edit_note, color: Colors.black38),
+                Icon(Icons.edit_note, color: texteDouxBarro),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text('Écrire ma propre question — bientôt disponible',
-                      style: TextStyle(color: Colors.black45, fontSize: 15)),
+                      style: TextStyle(color: texteDouxBarro, fontSize: 15)),
                 ),
               ]),
             ),
           ]),
         ),
         TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: orBarro),
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.play_arrow),
           label: const Text('Retour au cours'),
@@ -273,39 +277,46 @@ class _QuestionEleveState extends State<QuestionEleve> with WidgetsBindingObserv
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
           child: Row(children: [
-            const Icon(Icons.school, color: Color(0xFF1B6CA8)),
+            const Icon(Icons.school, color: orBarro),
             const SizedBox(width: 8),
             Expanded(
               child: Text(_choisie!['texte'] as String,
-                  style: GoogleFonts.patrickHand(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B66))),
+                  style: GoogleFonts.patrickHand(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
             ),
-            IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
+            IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close, color: texteDouxBarro)),
           ]),
         ),
-        Expanded(child: LiveBoard(elements: etatTableau(s, _t + 400), t: _t)),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: LiveBoard(elements: etatTableau(s, _t + 400), t: _t),
+          ),
+        ),
         const SizedBox(height: 12),
         if (_finie)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Text('Tu as compris ?',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(
                   child: OutlinedButton(
+                    style: boutonClair,
                     onPressed: () => _repondre(_choisie!, autrement: true),
                     child: const Text('Explique autrement'),
                   ),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: FilledButton(onPressed: _reprendreCours, child: const Text('Oui, reprendre le cours'))),
+                Expanded(
+                    child: FilledButton(
+                        style: boutonOr, onPressed: _reprendreCours, child: const Text('Oui, reprendre le cours'))),
               ]),
             ]),
           )
         else
-          Text(_player.playing ? 'Touche le tableau pour mettre en pause' : 'En pause — touche pour reprendre',
-              textAlign: TextAlign.center, style: const TextStyle(color: Colors.black45)),
+          indicateurPause(_player.playing),
         const SizedBox(height: 10),
       ]),
     );
