@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'gestes.dart';
 import 'mise_en_page.dart';
 import 'moteur.dart';
 
@@ -50,7 +51,11 @@ class ElementTableau {
   int? tSurligne;
   int? tEfface;
   int? tBarre;
+  bool doubleSouligne = false; // deux traits sous une notion importante
+  String direction = 'droite'; // sens d'une flèche
 }
+
+int dureeSouligneDe(ElementTableau e) => e.doubleSouligne ? dureeSouligneDouble : dureeSouligneSimple;
 
 double prog(int t, int? t0, int dureeMs) => t0 == null ? 0 : ((t - t0) / dureeMs).clamp(0.0, 1.0).toDouble();
 
@@ -117,7 +122,8 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
         els[id!] = ElementTableau(
             id: id, genre: 'fleche', zone: (c['zone'] ?? 'bas') as String, tApparition: e.tMs,
             groupe: _groupe(c, (c['zone'] ?? 'bas') as String),
-            couleur: (c['couleur'] ?? 'noir') as String);
+            couleur: (c['couleur'] ?? 'noir') as String)
+          ..direction = (c['direction'] ?? 'droite') as String;
       case 'board.figure':
         els[id!] = ElementTableau(
             id: id, genre: 'figure', zone: (c['zone'] ?? 'centre') as String, tApparition: e.tMs,
@@ -126,6 +132,7 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
       case 'board.underline':
         for (final x in _cibles(c['cible'])) {
           els[x]?.tSouligne ??= e.tMs;
+          if (c['double'] == true) els[x]?.doubleSouligne = true;
           if (c['couleur'] != null) els[x]?.marque = c['couleur'] as String;
         }
       case 'board.circle':
@@ -215,11 +222,11 @@ const _depart = 300; // puis repart
 const _horsTableau = Offset(160, 240);
 
 const dureeImage = 1600;
-const dureeFleche = 600;
+const dureeFleche = dureeFlecheGeste;
 const dureeSouligne = 500;
-const dureeCercle = 700;
+const dureeCercle = dureeCercleGeste;
 const dureeEfface = 700;
-const dureeBarre = 500;
+const dureeBarre = dureeBarreGeste;
 const _retrait = 30.0;
 const _bord = 4.0;
 const _pad = 8.0;
@@ -317,7 +324,7 @@ class _LiveBoardState extends State<LiveBoard> {
       '${e.id}|${e.texte}|${e.style}|${e.couleur}', () => _Mesure(e.texte ?? '', styleTableau(e.style, e.couleur)));
 
   Size _naturelle(ElementTableau e, Map<String, _Mesure> m) =>
-      e.genre == 'texte' ? m[e.id]!.boite : (e.genre == 'fleche' ? const Size(48, 24) : const Size(40, 40));
+      e.genre == 'texte' ? m[e.id]!.boite : (e.genre == 'fleche' ? tailleFleche(e.direction) : const Size(40, 40));
 
   double _hauteurRangee(Rangee r, Map<String, ElementTableau> src, Map<String, _Mesure> m, double w) {
     final els = [for (final id in r.ids) if (src[id] != null) src[id]!];
@@ -589,7 +596,7 @@ class _LiveBoardState extends State<LiveBoard> {
       if (e.tEfface != null) {
         final b = e.genre == 'texte'
             ? m[e.id]!.boite
-            : (e.genre == 'fleche' ? const Size(48, 24) : (_tailles[e.id] ?? const Size(120, 120)));
+            : (e.genre == 'fleche' ? tailleFleche(e.direction) : (_tailles[e.id] ?? const Size(120, 120)));
         g.add(_Geste(e.id, e.tEfface!, dureeEfface, true, 'noir',
             (p) => Offset(b.width * (0.5 + 0.45 * math.sin(p * math.pi * 5)), b.height * p)));
       }
@@ -597,18 +604,16 @@ class _LiveBoardState extends State<LiveBoard> {
         final me = m[e.id]!;
         final b = me.boite;
         if (e.animer) g.add(_Geste(e.id, e.tApparition, e.dureeEcriture, false, e.couleur, me.pointe));
+        final gr = graine(e.id);
         if (e.tSouligne != null) {
-          g.add(_Geste(e.id, e.tSouligne!, dureeSouligne, false, e.marque,
-              (p) => Offset(4 + (b.width - 8) * p, b.height - 2)));
+          g.add(_Geste(e.id, e.tSouligne!, dureeSouligneDe(e), false, e.marque,
+              traceSouligne(b, e.doubleSouligne, gr).point));
         }
         if (e.tBarre != null) {
-          g.add(_Geste(e.id, e.tBarre!, dureeBarre, false, 'rouge', (p) => Offset(4 + (b.width - 8) * p, b.height / 2)));
+          g.add(_Geste(e.id, e.tBarre!, dureeBarre, false, 'rouge', traceBarre(b, gr).point));
         }
         if (e.tCercle != null) {
-          g.add(_Geste(e.id, e.tCercle!, dureeCercle, false, e.marque, (p) {
-            final a = -math.pi / 2 + 2 * math.pi * p;
-            return Offset(b.width / 2 + (b.width / 2 + 2) * math.cos(a), b.height / 2 + (b.height / 2 + 2) * math.sin(a));
-          }));
+          g.add(_Geste(e.id, e.tCercle!, dureeCercle, false, e.marque, traceCercle(b, gr).point));
         }
       } else if (e.genre == 'image') {
         final d = e.dessin == null ? null : widget.dessins[e.dessin];
@@ -623,7 +628,7 @@ class _LiveBoardState extends State<LiveBoard> {
         final f = construireFigure(e.figure!, _tailles[e.id] ?? const Size(260, 160));
         g.add(_Geste(e.id, e.tApparition, e.dureeFigure, false, 'noir', f.pointe));
       } else if (e.genre == 'fleche') {
-        g.add(_Geste(e.id, e.tApparition, dureeFleche, false, e.couleur, (p) => Offset(4 + 40 * p, 12)));
+        g.add(_Geste(e.id, e.tApparition, dureeFleche, false, e.couleur, traceFleche(e.direction, graine(e.id)).point));
       }
     }
     return g;
@@ -710,7 +715,9 @@ class _LiveBoardState extends State<LiveBoard> {
     if (visible <= 0) return const SizedBox.shrink();
     Widget boite;
     if (e.genre == 'fleche') {
-      boite = CustomPaint(size: const Size(48, 24), painter: _Fleche(prog(t, e.tApparition, dureeFleche), encre(e.couleur)));
+      boite = CustomPaint(
+          size: tailleFleche(e.direction),
+          painter: _Fleche(prog(t, e.tApparition, dureeFleche), encre(e.couleur), e.direction, graine(e.id)));
     } else {
       final me = m[e.id]!;
       final p = e.animer ? prog(t, e.tApparition, e.dureeEcriture) : 1.0;
@@ -731,11 +738,11 @@ class _LiveBoardState extends State<LiveBoard> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: CustomPaint(
-          foregroundPainter: _Marques(prog(t, e.tSouligne, dureeSouligne), prog(t, e.tCercle, dureeCercle),
-              encre(e.marque), prog(t, e.tBarre, dureeBarre)),
+          foregroundPainter: _Marques(prog(t, e.tSouligne, dureeSouligneDe(e)), prog(t, e.tCercle, dureeCercle),
+              encre(e.marque), prog(t, e.tBarre, dureeBarre), e.doubleSouligne, graine(e.id)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Opacity(opacity: opacite, child: texte),
+            child: Opacity(opacity: opacite * (1 - 0.45 * prog(t, e.tBarre, dureeBarre)), child: texte),
           ),
         ),
       );
@@ -784,37 +791,38 @@ class _ClipBandes extends CustomClipper<Path> {
 }
 
 class _Marques extends CustomPainter {
-  _Marques(this.souligne, this.cercle, this.couleur, [this.barre = 0]);
-  final double barre;
+  _Marques(this.souligne, this.cercle, this.couleur, [this.barre = 0, this.deux = false, this.germe = 0]);
   final double souligne;
   final double cercle;
   final Color couleur;
+  final double barre;
+  final bool deux;
+  final int germe;
 
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
       ..color = couleur
-      ..strokeWidth = 2.5
+      ..strokeWidth = 2.6
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    if (souligne > 0) {
-      canvas.drawLine(Offset(4, size.height - 2), Offset(4 + (size.width - 8) * souligne, size.height - 2), p);
-    }
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    if (souligne > 0) traceSouligne(size, deux, germe).dessiner(canvas, p, souligne);
     if (barre > 0) {
       final r = Paint()
         ..color = encre('rouge')
         ..strokeWidth = 2.8
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(4, size.height / 2), Offset(4 + (size.width - 8) * barre, size.height / 2), r);
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      traceBarre(size, germe).dessiner(canvas, r, barre);
     }
-    if (cercle > 0) {
-      canvas.drawArc(Rect.fromLTWH(-2, -2, size.width + 4, size.height + 4), -math.pi / 2, 2 * math.pi * cercle, false, p);
-    }
+    if (cercle > 0) traceCercle(size, germe).dessiner(canvas, p, cercle);
   }
 
   @override
   bool shouldRepaint(_Marques old) =>
-      old.souligne != souligne || old.cercle != cercle || old.couleur != couleur || old.barre != barre;
+      old.souligne != souligne || old.cercle != cercle || old.couleur != couleur || old.barre != barre || old.deux != deux;
 }
 
 /// Trait vertical en pointillé entre le tableau principal et le brouillon.
@@ -836,9 +844,11 @@ class _Pointilles extends CustomPainter {
 }
 
 class _Fleche extends CustomPainter {
-  _Fleche(this.p, this.couleur);
+  _Fleche(this.p, this.couleur, [this.direction = 'droite', this.germe = 0]);
   final double p;
   final Color couleur;
+  final String direction;
+  final int germe;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -846,18 +856,14 @@ class _Fleche extends CustomPainter {
     final paint = Paint()
       ..color = couleur
       ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    final y = size.height / 2;
-    final x = 4 + (size.width - 8) * p;
-    canvas.drawLine(Offset(4, y), Offset(x, y), paint);
-    if (p >= 1) {
-      canvas.drawLine(Offset(x, y), Offset(x - 8, y - 7), paint);
-      canvas.drawLine(Offset(x, y), Offset(x - 8, y + 7), paint);
-    }
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    traceFleche(direction, germe).dessiner(canvas, paint, p);
   }
 
   @override
-  bool shouldRepaint(_Fleche old) => old.p != p || old.couleur != couleur;
+  bool shouldRepaint(_Fleche old) => old.p != p || old.couleur != couleur || old.direction != direction;
 }
 
 class _Croquis extends CustomPainter {

@@ -12,6 +12,7 @@ import 'quiz.dart';
 import 'tableau.dart';
 
 const sceneAsset = 'assets/live_teacher/poulet-chair-scene-01.json';
+const demoAsset = 'assets/live_teacher/demo-gestes.json'; // APK de test seulement
 
 class LiveTeacherScreen extends StatefulWidget {
   const LiveTeacherScreen({super.key});
@@ -31,6 +32,8 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   bool _fini = false;
   int _t = 0;
   bool _quizFini = false;
+  String _asset = sceneAsset;
+  bool _avecQuiz = true;
 
   @override
   void initState() {
@@ -67,7 +70,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     final index = _player.currentIndex ?? 0;
     final position = _player.position.inMilliseconds;
     final prefs = await SharedPreferences.getInstance();
-    final cle = 'live_teacher:position:$sceneAsset:$voix';
+    final cle = 'live_teacher:position:$_asset:$voix';
     if (fini) {
       await prefs.remove(cle);
     } else {
@@ -76,14 +79,16 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   }
 
   /// Nicolas si la leçon entière existe avec sa voix, sinon Henri en relais.
-  Future<void> _lancer() async {
+  Future<void> _lancer({String asset = sceneAsset, bool quiz = true}) async {
     setState(() {
+      _asset = asset;
+      _avecQuiz = quiz;
       _chargement = true;
       _erreur = null;
     });
     var voix = voixProfesseur;
     try {
-      voix = await voixDeLaLecon(const [sceneAsset, quizAsset, questionsAsset]);
+      voix = await voixDeLaLecon(quiz ? [asset, quizAsset, questionsAsset] : [asset]);
     } catch (_) {}
     await _demarrer(voix);
   }
@@ -98,7 +103,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       _t = 0;
     });
     try {
-      final scene = await preparerScene(sceneAsset, voix);
+      final scene = await preparerScene(_asset, voix);
       if (!mounted) return;
       for (final url in scene.images.values.where((u) => !u.endsWith('.json'))) {
         precacheImage(NetworkImage(url), context);
@@ -107,7 +112,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         children: [for (final s in scene.segments) AudioSource.uri(Uri.parse(s.audioUrl))],
       ));
       final prefs = await SharedPreferences.getInstance();
-      final sauve = prefs.getString('live_teacher:position:$sceneAsset:$voix');
+      final sauve = prefs.getString('live_teacher:position:$_asset:$voix');
       if (sauve != null) {
         final p = jsonDecode(sauve) as Map;
         final index = (p['index'] as int).clamp(0, scene.segments.length - 1);
@@ -255,9 +260,15 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
                 padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
                 textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
-              onPressed: _lancer,
+              onPressed: () => _lancer(),
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Commencer le cours'),
+            ),
+            const SizedBox(height: 10),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: _texteDoux),
+              onPressed: () => _lancer(asset: demoAsset, quiz: false),
+              child: const Text('Démo des gestes'),
             ),
           ],
         ]),
@@ -366,7 +377,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: _fini && !_quizFini
+          child: _fini && !_quizFini && _avecQuiz
               ? QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, onFin: () => setState(() => _quizFini = true))
               : GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -427,7 +438,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
             _rond(Icons.back_hand_outlined, 'Poser une question', _poserQuestion),
           ]),
         ),
-      ] else if (_quizFini)
+      ] else if (_quizFini || !_avecQuiz)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
           child: OutlinedButton.icon(

@@ -1,0 +1,45 @@
+{
+ "format": 1,
+ "scene": "demo-gestes",
+ "titre": "Démonstration des gestes",
+ "version": 1,
+ "voix_possibles": ["nicolas", "henri"],
+ "zones": ["titre", "principal", "brouillon"],
+ "segments": [
+  {"id": "d1", "texte": "Voyons ensemble comment calculer un bénéfice.",
+   "commandes": [
+    {"type": "board.write", "id": "titre", "zone": "titre", "ancre": {"mot": "voyons"}, "texte": "LE BÉNÉFICE", "style": "titre", "animation": "ecriture_manuscrite"}
+   ]},
+  {"id": "d2", "texte": "Le bénéfice, c'est le prix de vente moins le prix d'achat. Retiens bien cette règle.",
+   "commandes": [
+    {"type": "board.write", "id": "notion", "zone": "principal", "ancre": {"mot": "bénéfice"}, "texte": "BÉNÉFICE", "style": "notion", "animation": "ecriture_manuscrite"},
+    {"type": "board.write", "id": "regle", "zone": "principal", "ancre": {"mot": "prix"}, "texte": "= prix de vente − prix d'achat", "style": "explication", "animation": "ecriture_manuscrite"},
+    {"type": "board.underline", "ancre": {"mot": "retiens"}, "cible": "regle", "double": true}
+   ]},
+  {"id": "d3", "texte": "Prenons un exemple. Tu achètes un sac de maïs à quinze mille francs, et tu le revends à dix-huit mille francs.",
+   "commandes": [
+    {"type": "board.write", "id": "achat", "zone": "principal", "ligne": "exemple", "ancre": {"mot": "quinze"}, "texte": "Achat 15 000 F", "style": "repere", "animation": "ecriture_manuscrite"},
+    {"type": "board.draw", "id": "fleche-exemple", "zone": "principal", "ligne": "exemple", "ancre": {"mot": "revends"}, "forme": "fleche", "direction": "droite"},
+    {"type": "board.write", "id": "vente", "zone": "principal", "ligne": "exemple", "ancre": {"mot": "dix-huit"}, "texte": "Vente 18 000 F", "style": "repere", "animation": "ecriture_manuscrite"}
+   ]},
+  {"id": "d4", "texte": "Au brouillon, voici une erreur fréquente : additionner les deux prix. Cela donnerait trente-trois mille francs, et c'est faux.",
+   "commandes": [
+    {"type": "board.write", "id": "br-faux", "zone": "brouillon", "ancre": {"mot": "additionner"}, "texte": "15 000 + 18 000 = 33 000", "style": "brouillon", "animation": "ecriture_manuscrite"},
+    {"type": "board.strike", "ancre": {"mot": "faux"}, "cible": "br-faux"}
+   ]},
+  {"id": "d5", "texte": "La bonne opération, c'est une soustraction : dix-huit mille moins quinze mille, cela donne trois mille francs.",
+   "commandes": [
+    {"type": "board.write", "id": "br-juste", "zone": "brouillon", "ancre": {"mot": "soustraction"}, "texte": "18 000 − 15 000 = 3 000", "style": "brouillon", "animation": "ecriture_manuscrite"},
+    {"type": "board.circle", "ancre": {"mot": "trois"}, "cible": "br-juste"}
+   ]},
+  {"id": "d6", "texte": "Ton bénéfice est donc de trois mille francs.",
+   "commandes": [
+    {"type": "board.erase", "ancre": {"mot": "ton"}, "cible": "brouillon"},
+    {"type": "board.draw", "id": "fleche-bas", "zone": "principal", "ancre": {"mot": "donc"}, "forme": "fleche", "direction": "bas"},
+    {"type": "board.write", "id": "resultat", "zone": "principal", "ancre": {"mot": "trois"}, "texte": "Bénéfice = 3 000 F", "style": "conclusion", "animation": "ecriture_manuscrite"},
+    {"type": "board.circle", "ancre": {"mot": "francs"}, "cible": "resultat", "couleur": "vert"}
+   ]}
+ ],
+ "controle": {"pause_tactile": true, "synchronisation": "reperes_mot", "conserver_tableau": true},
+ "sources": ["demo:gestes"]
+}
