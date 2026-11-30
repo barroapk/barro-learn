@@ -123,7 +123,7 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
             id: id, genre: 'image', zone: 'recit', tApparition: e.tMs,
             url: s.images[c['media']],
             dessin: c['dessin'] as String?,
-            dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 8000)) - e.tMs));
+            dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 8000)) - e.tMs - 1500));
       case 'recit.fin':
         for (final x in els.values.where((y) => y.zone == 'recit' && y.tEfface == null)) {
           x.tEfface = e.tMs;
