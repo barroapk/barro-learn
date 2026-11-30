@@ -13,6 +13,7 @@ import 'tableau.dart';
 
 const sceneAsset = 'assets/live_teacher/poulet-chair-scene-01.json';
 const demoAsset = 'assets/live_teacher/demo-gestes.json'; // APK de test seulement
+const demoRecitAsset = 'assets/live_teacher/demo-recit.json'; // APK de test seulement
 
 class LiveTeacherScreen extends StatefulWidget {
   const LiveTeacherScreen({super.key});
@@ -269,6 +270,11 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
               style: TextButton.styleFrom(foregroundColor: _texteDoux),
               onPressed: () => _lancer(asset: demoAsset, quiz: false),
               child: const Text('Démo des gestes'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: _texteDoux),
+              onPressed: () => _lancer(asset: demoRecitAsset, quiz: false),
+              child: const Text("Démo du récit : l'histoire d'Awa"),
             ),
           ],
         ]),

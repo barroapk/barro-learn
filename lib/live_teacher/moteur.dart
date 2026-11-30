@@ -151,6 +151,14 @@ Future<ScenePrete> _assembler(Map<String, dynamic> scene, String voix, List catV
   for (final c in catImages) {
     if (c['actif'] == true) images[c['id'] as String] = c['url'] as String;
   }
+  for (final seg in scene['segments'] as List) {
+    for (final cmd in seg['commandes'] as List) {
+      for (final cle in const ['media', 'dessin']) {
+        final id = cmd[cle];
+        if (id != null && images[id] == null) throw Exception('Image absente du catalogue : $id');
+      }
+    }
+  }
   final segments = <SegmentPret>[];
   final evenements = <Evenement>[];
   var debut = 0;

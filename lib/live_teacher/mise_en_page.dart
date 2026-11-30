@@ -12,6 +12,7 @@ const ecartNotion = 14.0; // avant une nouvelle notion
 String zoneDe(ElementTableau e) {
   if (e.zone == 'titre') return 'titre';
   if (e.zone == 'brouillon') return 'brouillon';
+  if (e.zone == 'recit') return 'recit';
   return 'principal';
 }
 
@@ -31,7 +32,7 @@ class Rangee {
 
 /// Range les éléments dans l'ordre où le professeur les écrit.
 List<Rangee> construireRangees(Iterable<ElementTableau> tous, {bool numeroter = true}) {
-  final tries = tous.where((e) => zoneDe(e) != 'titre').toList()
+  final tries = tous.where((e) => zoneDe(e) != 'titre' && zoneDe(e) != 'recit').toList()
     ..sort((a, b) => a.tApparition.compareTo(b.tApparition));
   final rangees = <Rangee>[];
   final parId = <String, Rangee>{};

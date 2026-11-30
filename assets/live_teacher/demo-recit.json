@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "scene": "demo-recit",
+ "titre": "L'histoire d'Awa",
+ "version": 1,
+ "voix_possibles": ["nicolas", "henri"],
+ "zones": ["titre", "principal", "brouillon"],
+ "segments": [
+  {"id": "r1", "texte": "Voici Awa. Elle vend des tomates au marché, mais elle gagne très peu.",
+   "commandes": [
+    {"type": "board.write", "id": "titre", "zone": "titre", "ancre": {"mot": "voici"}, "texte": "L'HISTOIRE D'AWA", "style": "titre"},
+    {"type": "recit.planche", "id": "awa-1", "ancre": {"mot": "awa"}, "media": "img:recit:elevage:awa-1", "dessin": "dessin:recit:elevage:awa-1"}
+   ]},
+  {"id": "r2", "texte": "Un jour, elle se lance dans l'élevage de poulets de chair. Elle installe ses poussins avec beaucoup de soin.",
+   "commandes": [
+    {"type": "recit.planche", "id": "awa-2", "ancre": {"mot": "poussins"}, "media": "img:recit:elevage:awa-2", "dessin": "dessin:recit:elevage:awa-2"}
+   ]},
+  {"id": "r3", "texte": "Six semaines plus tard, ses poulets sont prêts, et elle les vend au marché.",
+   "commandes": [
+    {"type": "recit.planche", "id": "awa-3", "ancre": {"mot": "six"}, "media": "img:recit:elevage:awa-3", "dessin": "dessin:recit:elevage:awa-3"}
+   ]},
+  {"id": "r4", "texte": "Retiens bien la leçon d'Awa : un élevage bien préparé peut changer une vie.",
+   "commandes": [
+    {"type": "recit.fin", "ancre": {"mot": "retiens"}},
+    {"type": "board.write", "id": "lecon", "zone": "principal", "ancre": {"mot": "préparé"}, "texte": "Bien préparer = réussir", "style": "conclusion", "animation": "ecriture_manuscrite"},
+    {"type": "board.underline", "ancre": {"mot": "vie"}, "cible": "lecon", "double": true}
+   ]}
+ ],
+ "controle": {"pause_tactile": true, "synchronisation": "reperes_mot", "conserver_tableau": true},
+ "sources": ["demo:recit"]
+}

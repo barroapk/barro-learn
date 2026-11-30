@@ -118,6 +118,16 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
                 : null,
             dessin: c['dessin'] as String?,
             dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 5000)) - e.tMs));
+      case 'recit.planche':
+        els[id!] = ElementTableau(
+            id: id, genre: 'image', zone: 'recit', tApparition: e.tMs,
+            url: s.images[c['media']],
+            dessin: c['dessin'] as String?,
+            dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 8000)) - e.tMs));
+      case 'recit.fin':
+        for (final x in els.values.where((y) => y.zone == 'recit' && y.tEfface == null)) {
+          x.tEfface = e.tMs;
+        }
       case 'board.draw':
         els[id!] = ElementTableau(
             id: id, genre: 'fleche', zone: (c['zone'] ?? 'bas') as String, tApparition: e.tMs,
@@ -415,6 +425,15 @@ class _LiveBoardState extends State<LiveBoard> {
         final a = _auto[e.id];
         if (a != null && e.tEfface == null) e.tEfface = a;
       }
+      // Scènes racontées : planches dessinées par-dessus le tableau, qui revient intact à la fin.
+      final planches = [for (final e in els.values) if (e.zone == 'recit') e]
+        ..sort((a, b) => a.tApparition.compareTo(b.tApparition));
+      final lRecit = c.maxWidth - 2 * _bord;
+      final hRecit = c.maxHeight - 2 * _bord;
+      final cote = math.max(80.0, math.min(lRecit - 24, hRecit * 0.74));
+      for (final e in planches) {
+        _tailles[e.id] = Size(cote - 12, cote - 12);
+      }
       final main = _mainActive(t, mesures);
       var ouvert = 0.0;
       for (final se in _sessions) {
@@ -500,6 +519,7 @@ class _LiveBoardState extends State<LiveBoard> {
             ),
           ]),
         ),
+        if (planches.isNotEmpty) Positioned.fill(child: _recit(planches, t, lRecit, hRecit, cote)),
         if (main != null)
           Positioned(
             left: 0,
@@ -576,6 +596,73 @@ class _LiveBoardState extends State<LiveBoard> {
     return ligne;
   }
 
+  /// Le récit : la planche en cours au centre ; les précédentes glissent en petit, inclinées, comme des feuilles posées.
+  Widget _recit(List<ElementTableau> planches, int t, double l, double h, double cote) {
+    final debut = planches.first.tApparition;
+    var fin = 1 << 40;
+    for (final e in planches) {
+      if (e.tEfface != null) fin = math.min(fin, e.tEfface!);
+    }
+    final o = prog(t, debut - 700, 500) * (1 - prog(t, fin, 600));
+    if (o <= 0) return const SizedBox.shrink();
+    final petit = cote * 0.34;
+    const inclinaisons = [-0.09, 0.07, -0.05];
+    final centre = Rect.fromLTWH((l - cote) / 2, (h - cote) / 2 + petit * 0.35, cote, cote);
+    Rect place(int k) => Rect.fromLTWH(10 + (k - 1) * petit * 0.62, 10.0 + ((k - 1) % 2) * 6, petit, petit);
+    double angle(int k) => k == 0 ? 0.0 : inclinaisons[(k - 1) % 3];
+    final cartes = <Widget>[];
+    for (var j = 0; j < planches.length; j++) {
+      final e = planches[j];
+      if (t < e.tApparition - 700) continue;
+      var rang = 0.0;
+      for (var m = j + 1; m < planches.length; m++) {
+        rang += adoucir(prog(t, planches[m].tApparition - 700, 600));
+      }
+      final k = rang.floor();
+      final f = rang - k;
+      final r = Rect.lerp(k == 0 ? centre : place(k), place(k + 1), f)!;
+      final a = angle(k) + (angle(k + 1) - angle(k)) * f;
+      final visible = prog(t, e.tApparition - 700, 400) * (1 - (rang - 3).clamp(0.0, 1.0).toDouble());
+      if (visible <= 0) continue;
+      cartes.add(Positioned(
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+        child: Opacity(
+          opacity: visible,
+          child: Transform.rotate(
+            angle: a,
+            child: FittedBox(
+              child: Container(
+                width: cote,
+                height: cote,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: const Color(0xFF2B2B2B), width: 2),
+                  boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
+                ),
+                child: _image(e, t, Size(cote - 12, cote - 12)),
+              ),
+            ),
+          ),
+        ),
+      ));
+    }
+    return Padding(
+      padding: const EdgeInsets.all(_bord),
+      child: Opacity(
+        opacity: o,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: ColoredBox(color: const Color(0xFFF1F2EE), child: Stack(children: cartes)),
+        ),
+      ),
+    );
+  }
+
   Widget _pastille(int n, ElementTableau e, int t) {
     final o = prog(t, e.tApparition, 300) * (1 - prog(t, e.tEfface, dureeEfface));
     return Opacity(
@@ -593,7 +680,7 @@ class _LiveBoardState extends State<LiveBoard> {
   List<_Geste> _gestes(Map<String, _Mesure> m) {
     final g = <_Geste>[];
     for (final e in widget.elements.values) {
-      if (e.tEfface != null) {
+      if (e.tEfface != null && e.zone != 'recit') {
         final b = e.genre == 'texte'
             ? m[e.id]!.boite
             : (e.genre == 'fleche' ? tailleFleche(e.direction) : (_tailles[e.id] ?? const Size(120, 120)));
