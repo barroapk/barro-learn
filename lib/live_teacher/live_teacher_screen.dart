@@ -35,6 +35,24 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   bool _quizFini = false;
   String _asset = sceneAsset;
   bool _avecQuiz = true;
+  String _quizSource = quizAsset;
+  String _questionsSource = questionsAsset;
+  late Future<List<Lecon>> _lecons = _chargerLecons();
+
+  /// Leçons publiées par l'usine ; sans réseau ni mémoire : la leçon pilote intégrée.
+  Future<List<Lecon>> _chargerLecons() async {
+    try {
+      final l = await listeLecons();
+      if (l.isNotEmpty) return l;
+    } catch (_) {}
+    return [
+      Lecon(id: 'pilote', titre: "Qu'est-ce qu'un poulet de chair ?", module: 1, ordre: 1,
+          scene: sceneAsset, quiz: quizAsset, questions: questionsAsset),
+    ];
+  }
+
+  void _ouvrir(Lecon l) => _lancer(
+      asset: l.scene, quiz: l.quiz != null, quizSrc: l.quiz ?? quizAsset, questionsSrc: l.questions ?? questionsAsset);
 
   @override
   void initState() {
@@ -80,16 +98,19 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   }
 
   /// Nicolas si la leçon entière existe avec sa voix, sinon Henri en relais.
-  Future<void> _lancer({String asset = sceneAsset, bool quiz = true}) async {
+  Future<void> _lancer({String asset = sceneAsset, bool quiz = true,
+      String quizSrc = quizAsset, String questionsSrc = questionsAsset}) async {
     setState(() {
       _asset = asset;
       _avecQuiz = quiz;
+      _quizSource = quizSrc;
+      _questionsSource = questionsSrc;
       _chargement = true;
       _erreur = null;
     });
     var voix = voixProfesseur;
     try {
-      voix = await voixDeLaLecon(quiz ? [asset, quizAsset, questionsAsset] : [asset]);
+      voix = await voixDeLaLecon(quiz ? [asset, quizSrc, questionsSrc] : [asset]);
     } catch (_) {}
     await _demarrer(voix);
   }
@@ -194,7 +215,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     if (!mounted) return;
     final idx = (_player.currentIndex ?? 0).clamp(0, s.segments.length - 1);
     final vus = [for (final seg in s.segments.take(idx + 1)) seg.id];
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionEleve(voix: voix, segmentsVus: vus)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionEleve(voix: voix, segmentsVus: vus, source: _questionsSource)));
     if (!mounted) return;
     final pos = _player.position.inMilliseconds;
     await _player.seek(Duration(milliseconds: math.max(0, pos - 1000)), index: idx);
@@ -236,48 +257,97 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   }
 
   Widget _accueil() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('BARRO', style: TextStyle(color: _or, fontSize: 14, letterSpacing: 4, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 14),
-          const Text("Qu'est-ce qu'un poulet de chair ?",
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w600, height: 1.25)),
-          const SizedBox(height: 32),
-          if (_chargement)
-            const CircularProgressIndicator(color: _or)
-          else ...[
-            if (_erreur != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFB4A9))),
+    return RefreshIndicator(
+      color: _or,
+      onRefresh: () async {
+        try {
+          await lireJsonFrais('$depotLecons/index.json');
+        } catch (_) {}
+        final l = _chargerLecons();
+        setState(() => _lecons = l);
+        await l;
+      },
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 28, 20, 28), children: [
+        const Text('BARRO', style: TextStyle(color: _or, fontSize: 14, letterSpacing: 4, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        const Text('Tes leçons', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        const Text('Un professeur, un tableau, et toi.', style: TextStyle(color: _texteDoux, fontSize: 14)),
+        const SizedBox(height: 22),
+        if (_chargement)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator(color: _or)),
+          ),
+        if (_erreur != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(_erreur!, style: const TextStyle(color: Color(0xFFFFB4A9))),
+          ),
+        if (!_chargement)
+          FutureBuilder<List<Lecon>>(
+            future: _lecons,
+            builder: (context, snap) {
+              if (!snap.hasData) {
+                return const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator(color: _or)),
+                );
+              }
+              return Column(children: [for (final l in snap.data!) _carteLecon(l)]);
+            },
+          ),
+        if (!_chargement) ...[
+          const SizedBox(height: 18),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: _texteDoux),
+            onPressed: () => _lancer(asset: demoAsset, quiz: false),
+            child: const Text('Démo des gestes'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: _texteDoux),
+            onPressed: () => _lancer(asset: demoRecitAsset, quiz: false),
+            child: const Text("Démo du récit : l'histoire d'Awa"),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _carteLecon(Lecon l) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: _vertClair,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _ouvrir(l),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: _or, shape: BoxShape.circle),
+                child: Text('${l.ordre}',
+                    style: const TextStyle(color: _orFonce, fontSize: 18, fontWeight: FontWeight.w700)),
               ),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: _or,
-                foregroundColor: _orFonce,
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Module ${l.module} · Leçon ${l.ordre}',
+                      style: const TextStyle(color: _texteDoux, fontSize: 12, letterSpacing: 0.5)),
+                  const SizedBox(height: 4),
+                  Text(l.titre,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600, height: 1.25)),
+                ]),
               ),
-              onPressed: () => _lancer(),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Commencer le cours'),
-            ),
-            const SizedBox(height: 10),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: _texteDoux),
-              onPressed: () => _lancer(asset: demoAsset, quiz: false),
-              child: const Text('Démo des gestes'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: _texteDoux),
-              onPressed: () => _lancer(asset: demoRecitAsset, quiz: false),
-              child: const Text("Démo du récit : l'histoire d'Awa"),
-            ),
-          ],
-        ]),
+              const Icon(Icons.play_circle_fill_rounded, color: _or, size: 34),
+            ]),
+          ),
+        ),
       ),
     );
   }
@@ -384,7 +454,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: _fini && !_quizFini && _avecQuiz
-              ? QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, onFin: () => setState(() => _quizFini = true))
+              ? QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, source: _quizSource, onFin: () => setState(() => _quizFini = true))
               : GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapUp: _toucher,

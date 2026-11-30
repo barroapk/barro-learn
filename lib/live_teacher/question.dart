@@ -1,9 +1,7 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -16,7 +14,8 @@ const questionsAsset = 'assets/live_teacher/poulet-chair-scene-01-questions.json
 /// L'élève interrompt le cours et pose une question préparée.
 /// Le professeur répond sur un tableau séparé, demande « Tu as compris ? », puis le cours reprend.
 class QuestionEleve extends StatefulWidget {
-  const QuestionEleve({super.key, required this.voix, required this.segmentsVus});
+  const QuestionEleve({super.key, required this.voix, required this.segmentsVus, this.source = questionsAsset});
+  final String source;
   final String voix;
   final List<String> segmentsVus;
 
@@ -67,7 +66,7 @@ class _QuestionEleveState extends State<QuestionEleve> with WidgetsBindingObserv
 
   Future<void> _charger() async {
     try {
-      final d = jsonDecode(await rootBundle.loadString(questionsAsset)) as Map;
+      final d = await lireSource(widget.source) as Map;
       final attendus = (d['segments'] as List).length;
       bool complet(List c) =>
           c.where((e) => e['scene'] == d['scene'] && e['voix'] == widget.voix && e['actif'] == true).length >= attendus;

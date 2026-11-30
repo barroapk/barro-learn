@@ -31,6 +31,47 @@ Future<String> _telecharger(String url) async {
   }
 }
 
+/// Leçons publiées par l'usine : liste et fichiers lus sur GitHub, gardés en mémoire (hors ligne).
+const depotLecons = 'https://raw.githubusercontent.com/barroapk/barro-lecons/main';
+
+/// Un fichier de leçon : dans l'app (assets/...) ou en ligne (https://...).
+Future<dynamic> lireSource(String chemin) async {
+  if (chemin.startsWith('http')) return lireJsonWeb(chemin);
+  return jsonDecode(await rootBundle.loadString(chemin));
+}
+
+class Lecon {
+  Lecon({required this.id, required this.titre, required this.module, required this.ordre,
+      required this.scene, this.quiz, this.questions});
+  final String id;
+  final String titre;
+  final int module;
+  final int ordre;
+  final String scene;
+  final String? quiz;
+  final String? questions;
+
+  factory Lecon.depuis(Map m) {
+    final f = (m['fichiers'] ?? {}) as Map;
+    String? lien(String k) => f[k] == null ? null : '$depotLecons/${f[k]}';
+    return Lecon(
+      id: m['id'] as String,
+      titre: m['titre'] as String,
+      module: (m['module'] as num?)?.toInt() ?? 0,
+      ordre: (m['ordre'] as num?)?.toInt() ?? 0,
+      scene: lien('scene')!,
+      quiz: lien('quiz'),
+      questions: lien('questions'),
+    );
+  }
+}
+
+/// Les leçons visibles : celles que l'usine a publiées (voix et images prêtes).
+Future<List<Lecon>> listeLecons() async {
+  final d = await lireJsonWeb('$depotLecons/index.json') as Map;
+  return [for (final m in d['lecons'] as List) Lecon.depuis(m as Map)];
+}
+
 /// Lecture avec mémoire sur le téléphone.
 /// immuable = fichier versionné (ne change jamais) : jamais re-téléchargé.
 /// Sinon (catalogues) : ouvert depuis la mémoire, mis à jour en arrière-plan pour la fois suivante.
@@ -113,7 +154,7 @@ const voixRelais = 'henri';
 Future<String> voixDeLaLecon(List<String> assets) async {
   final besoins = <String>[];
   for (final a in assets) {
-    final d = jsonDecode(await rootBundle.loadString(a)) as Map;
+    final d = await lireSource(a) as Map;
     for (final seg in d['segments'] as List) {
       besoins.add('${d['scene']}|${seg['id']}');
     }
@@ -136,7 +177,7 @@ Future<String> voixDeLaLecon(List<String> assets) async {
 /// Prépare la scène. Si le catalogue en cache est périmé (nouvelle version de la voix),
 /// on recommence une fois avec le catalogue frais : jamais d'erreur après une mise à jour.
 Future<ScenePrete> preparerScene(String asset, String voix) async {
-  final scene = jsonDecode(await rootBundle.loadString(asset)) as Map<String, dynamic>;
+  final scene = Map<String, dynamic>.from(await lireSource(asset) as Map);
   final cats = await Future.wait([lireJsonWeb(catalogueVoix), lireJsonWeb(catalogueImages)]);
   try {
     return await _assembler(scene, voix, cats[0] as List, cats[1] as List);

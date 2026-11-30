@@ -1,9 +1,7 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,7 +31,8 @@ enum _Mode { questions, resultat, revue, explication }
 /// Quiz façon examen : l'élève répond à tout, reçoit sa note, puis la correction carte par carte.
 /// Sur chaque carte, « Besoin d'explication » ouvre un tableau où le professeur explique en dessinant.
 class QuizVue extends StatefulWidget {
-  const QuizVue({super.key, required this.voix, required this.onFin});
+  const QuizVue({super.key, required this.voix, required this.onFin, this.source = quizAsset});
+  final String source;
   final String voix;
   final VoidCallback onFin;
 
@@ -100,7 +99,7 @@ class _QuizVueState extends State<QuizVue> with WidgetsBindingObserver, SingleTi
 
   Future<void> _charger() async {
     try {
-      final d = jsonDecode(await rootBundle.loadString(quizAsset)) as Map;
+      final d = await lireSource(widget.source) as Map;
       for (final s in d['segments'] as List) {
         _textes[s['id'] as String] = s['texte'] as String;
       }
