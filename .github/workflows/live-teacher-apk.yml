@@ -29,12 +29,23 @@ jobs:
         run: |
           flutter create --platforms=android --org com.kounadia --project-name barro_learn .
           MANIFEST=android/app/src/main/AndroidManifest.xml
-          sed -i 's/android:label="barro_learn"/android:label="BARRO Live"/' "$MANIFEST"
+          sed -i 's/android:label="barro_learn"/android:label="BARRO"/' "$MANIFEST"
           sed -i 's/applicationId = "com.kounadia.barro_learn"/applicationId = "com.kounadia.barro_learn.live"/' android/app/build.gradle.kts
           grep -q 'barro_learn.live' android/app/build.gradle.kts || { echo "applicationId non modifié : arrêt."; exit 1; }
           if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
             sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android">#&\n    <uses-permission android:name="android.permission.INTERNET"/>#' "$MANIFEST"
           fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Logo officiel en calques, icône et son d'ouverture
+        run: |
+          pip install --quiet numpy pillow scipy opencv-python-headless
+          python3 outils/logo/decouper.py outils/logo/barro-logo.png assets/logo
+          python3 outils/logo/icone.py assets/logo android/app/src/main/res
+          python3 outils/logo/son.py assets/son/ouverture.wav
 
       - name: Préparer la signature
         env:
