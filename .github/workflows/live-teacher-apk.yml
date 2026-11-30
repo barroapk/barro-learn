@@ -69,12 +69,12 @@ jobs:
       - name: Lancer les tests
         run: flutter test
 
-      - name: Compiler une APK légère par type de téléphone
+      - name: Compiler une seule APK pour tous les téléphones
         env:
           KEYSTORE_PASSWORD: ${{ secrets.BARRO_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_PASSWORD" ]; then echo "Secret BARRO_KEYSTORE_PASSWORD absent : arrêt."; exit 1; fi
-          flutter build apk -t lib/main_live_teacher.dart --release --split-per-abi --obfuscate --split-debug-info=build/symbols
+          flutter build apk -t lib/main_live_teacher.dart --release --obfuscate --split-debug-info=build/symbols
 
       - name: Afficher la taille des APK
         run: ls -lh build/app/outputs/flutter-apk/*.apk
@@ -90,14 +90,11 @@ jobs:
           test "$(grep -c 'certificate SHA-256 digest: 35728cbc77d14fe13d683d6194a0bd613eefc8a39179ff0f8fbe63d6e721e8b2' signature.txt)" -eq "$N" || { echo "Une APK n'est pas signée avec la clé BARRO : arrêt."; exit 1; }
           echo "Les $N APK sont signées avec la clé BARRO."
 
-      - name: APK pour la plupart des téléphones (arm64)
-        uses: actions/upload-artifact@v4
-        with:
-          name: live-teacher-arm64
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+      - name: Nommer l'APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk BARRO-Live.apk
 
-      - name: APK pour les anciens téléphones (armeabi-v7a)
+      - name: APK unique BARRO Live
         uses: actions/upload-artifact@v4
         with:
-          name: live-teacher-ancien-telephone
-          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          name: BARRO-Live
+          path: BARRO-Live.apk

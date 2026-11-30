@@ -213,7 +213,7 @@ TextStyle styleTableau(String s, [String? couleur]) {
     case 'brouillon':
       return f(fontSize: 23, color: c);
     default:
-      return f(fontSize: 20, color: c, fontStyle: FontStyle.italic);
+      return f(fontSize: 22, color: c, fontStyle: FontStyle.italic);
   }
 }
 
@@ -358,6 +358,15 @@ class _LiveBoardState extends State<LiveBoard> {
       }
       r.largeurNaturelle = lw;
       r.hauteurNaturelle = hh;
+      r.empile = els.length > 1 && lw > w / 0.85;
+      if (r.empile) {
+        var total = 0.0;
+        for (final e in els) {
+          final s = _naturelle(e, m);
+          total += s.height * math.min(1.0, w / s.width) + 4;
+        }
+        return total;
+      }
       return hh * math.min(1.0, w / lw);
     }
     final e = els.first;
@@ -555,6 +564,19 @@ class _LiveBoardState extends State<LiveBoard> {
           if (i > 0) const SizedBox(width: 8),
           SizedBox(width: lw, height: h, child: els[r.ids[i]] == null ? null : _image(els[r.ids[i]]!, t, Size(lw, h))),
         ],
+      ]);
+    } else if (r.genre == 'ligne' && r.empile) {
+      final presents = [for (final id in r.ids) if (els[id] != null) els[id]!];
+      contenu = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final e in presents)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: SizedBox(
+              width: w,
+              height: _naturelle(e, m).height * math.min(1.0, w / _naturelle(e, m).width),
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _vue(e, m, t)),
+            ),
+          ),
       ]);
     } else if (r.genre == 'ligne') {
       final presents = [for (final id in r.ids) if (els[id] != null) els[id]!];
@@ -1003,6 +1025,7 @@ class _Etiquette {
   final double seuil;
   final Color couleur;
   final double taille;
+  double? largeurMax; // étiquette de frise : passe à la ligne au lieu de déborder
 }
 
 /// Une figure = des traits ordonnés (que la main parcourt) + des étiquettes qui apparaissent au bon moment.
@@ -1123,11 +1146,12 @@ FigureTracee construireFigure(Map spec, Size s) {
       final etapes = List<String>.from((spec['etapes'] ?? []) as List);
       final k = etapes.length;
       final y = h * 0.58;
-      double xi(int i) => k <= 1 ? w / 2 : w * (0.13 + 0.74 * i / (k - 1));
+      double xi(int i) => k <= 1 ? w / 2 : w * (0.17 + 0.66 * i / (k - 1));
       for (var i = 0; i < k; i++) {
         traits.add(_Trait(_cercle(Offset(xi(i), y), 7, 12), _noirF));
         etiq.add(_Etiquette(etapes[i], Offset(xi(i), y - 36), k <= 1 ? 0.5 : (i / (k - 1)) * 0.9 + 0.05,
-            i == k - 1 ? _vertF : _noirF));
+            i == k - 1 ? _vertF : _noirF, 17)
+          ..largeurMax = k <= 1 ? w * 0.9 : w * 0.66 / (k - 1) - 6);
         if (i < k - 1) {
           final a = Offset(xi(i) + 12, y);
           final b = Offset(xi(i + 1) - 12, y);
@@ -1199,8 +1223,12 @@ class _PeintreFigure extends CustomPainter {
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
         textScaler: TextScaler.noScaling,
-      )..layout(maxWidth: size.width);
-      tp.paint(canvas, e.centre - Offset(tp.width / 2, tp.height / 2));
+      )..layout(maxWidth: e.largeurMax ?? size.width);
+      tp.paint(
+          canvas,
+          e.largeurMax == null
+              ? e.centre - Offset(tp.width / 2, tp.height / 2)
+              : Offset(e.centre.dx - tp.width / 2, e.centre.dy + 14 - tp.height));
     }
   }
 

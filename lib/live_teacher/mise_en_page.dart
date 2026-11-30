@@ -26,6 +26,7 @@ class Rangee {
   bool retrait = false; // sous une notion : léger décalage
   double hauteur = 0;
   double largeurNaturelle = 0; // pour une ligne : largeur de tous ses éléments
+  bool empile = false; // ligne trop longue : un élément par ligne
   double hauteurNaturelle = 0;
   int? tFin; // instant où la rangée a disparu du tableau
 }

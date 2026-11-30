@@ -39,20 +39,41 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   String _questionsSource = questionsAsset;
   late Future<List<Lecon>> _lecons = _chargerLecons();
 
+  Map<String, String> _etats = {};
+  String? _leconId;
+
   /// Leçons publiées par l'usine ; sans réseau ni mémoire : la leçon pilote intégrée.
   Future<List<Lecon>> _chargerLecons() async {
+    var l = <Lecon>[];
     try {
-      final l = await listeLecons();
-      if (l.isNotEmpty) return l;
+      l = await listeLecons();
     } catch (_) {}
-    return [
-      Lecon(id: 'pilote', titre: "Qu'est-ce qu'un poulet de chair ?", module: 1, ordre: 1,
-          scene: sceneAsset, quiz: quizAsset, questions: questionsAsset),
-    ];
+    if (l.isEmpty) {
+      l = [
+        Lecon(id: 'metiers.elevage.poulet-chair.m01.l01', titre: "Qu'est-ce qu'un poulet de chair ?", module: 1, ordre: 1,
+            scene: sceneAsset, quiz: quizAsset, questions: questionsAsset),
+      ];
+    }
+    final p = await SharedPreferences.getInstance();
+    _etats = {
+      for (final x in l)
+        if (p.getString('lecon:etat:${x.id}') != null) x.id: p.getString('lecon:etat:${x.id}')!,
+    };
+    return l;
   }
 
-  void _ouvrir(Lecon l) => _lancer(
-      asset: l.scene, quiz: l.quiz != null, quizSrc: l.quiz ?? quizAsset, questionsSrc: l.questions ?? questionsAsset);
+  Future<void> _marquer(String? id, String etat) async {
+    if (id == null) return;
+    final p = await SharedPreferences.getInstance();
+    if (etat == 'en_cours' && p.getString('lecon:etat:$id') == 'finie') return;
+    await p.setString('lecon:etat:$id', etat);
+  }
+
+  void _ouvrir(Lecon l) {
+    _leconId = l.id;
+    _marquer(l.id, 'en_cours');
+    _lancer(asset: l.scene, quiz: l.quiz != null, quizSrc: l.quiz ?? quizAsset, questionsSrc: l.questions ?? questionsAsset);
+  }
 
   @override
   void initState() {
@@ -237,7 +258,12 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   Future<void> _quitter() async {
     await _player.pause();
     await _sauver();
-    if (mounted) setState(() => _scene = null);
+    if (mounted) {
+      setState(() {
+        _scene = null;
+        _lecons = _chargerLecons();
+      });
+    }
   }
 
   static const _vert = Color(0xFF0E3B2E);
@@ -267,88 +293,252 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         setState(() => _lecons = l);
         await l;
       },
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 28, 20, 28), children: [
-        const Text('BARRO', style: TextStyle(color: _or, fontSize: 14, letterSpacing: 4, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 10),
-        const Text('Tes leçons', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 4),
-        const Text('Un professeur, un tableau, et toi.', style: TextStyle(color: _texteDoux, fontSize: 14)),
-        const SizedBox(height: 22),
-        if (_chargement)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator(color: _or)),
-          ),
-        if (_erreur != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(_erreur!, style: const TextStyle(color: Color(0xFFFFB4A9))),
-          ),
-        if (!_chargement)
-          FutureBuilder<List<Lecon>>(
-            future: _lecons,
-            builder: (context, snap) {
-              if (!snap.hasData) {
-                return const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator(color: _or)),
-                );
-              }
-              return Column(children: [for (final l in snap.data!) _carteLecon(l)]);
+      child: FutureBuilder<List<Lecon>>(
+        future: _lecons,
+        builder: (context, snap) {
+          final lecons = snap.data;
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+                children: [
+                  _entete(),
+                  const SizedBox(height: 24),
+                  if (_erreur != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Text(_erreur!, style: const TextStyle(color: Color(0xFFFFB4A9))),
+                    ),
+                  if (lecons == null || _chargement)
+                    const Padding(
+                      padding: EdgeInsets.all(48),
+                      child: Center(child: CircularProgressIndicator(color: _or)),
+                    )
+                  else ...[
+                    _carteContinuer(lecons),
+                    const SizedBox(height: 18),
+                    _carteParcours(lecons),
+                    const SizedBox(height: 28),
+                    ..._chemin(lecons),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _entete() {
+    return Row(children: [
+      GestureDetector(
+        onLongPress: _demos,
+        child: Container(
+          width: 42,
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: _or, borderRadius: BorderRadius.circular(13)),
+          child: const Text('B', style: TextStyle(color: _orFonce, fontSize: 23, fontWeight: FontWeight.w900)),
+        ),
+      ),
+      const SizedBox(width: 12),
+      const Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('BARRO', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 3)),
+          SizedBox(height: 2),
+          Text('Apprendre un métier, pas à pas', style: TextStyle(color: _texteDoux, fontSize: 12.5)),
+        ]),
+      ),
+    ]);
+  }
+
+  /// Démos réservées aux tests : appui long sur le logo.
+  void _demos() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _vert,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.gesture_rounded, color: _or),
+            title: const Text('Démo des gestes', style: TextStyle(color: Colors.white)),
+            onTap: () {
+              Navigator.pop(c);
+              _leconId = null;
+              _lancer(asset: demoAsset, quiz: false);
             },
           ),
-        if (!_chargement) ...[
-          const SizedBox(height: 18),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: _texteDoux),
-            onPressed: () => _lancer(asset: demoAsset, quiz: false),
-            child: const Text('Démo des gestes'),
+          ListTile(
+            leading: const Icon(Icons.auto_stories_rounded, color: _or),
+            title: const Text('Démo du récit', style: TextStyle(color: Colors.white)),
+            onTap: () {
+              Navigator.pop(c);
+              _leconId = null;
+              _lancer(asset: demoRecitAsset, quiz: false);
+            },
           ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: _texteDoux),
-            onPressed: () => _lancer(asset: demoRecitAsset, quiz: false),
-            child: const Text("Démo du récit : l'histoire d'Awa"),
+        ]),
+      ),
+    );
+  }
+
+  Widget _carteContinuer(List<Lecon> lecons) {
+    final toutFini = lecons.every((l) => _etats[l.id] == 'finie');
+    final suivante = lecons.firstWhere((l) => _etats[l.id] != 'finie', orElse: () => lecons.first);
+    final enCours = _etats[suivante.id] == 'en_cours';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+            colors: [Color(0xFFF7CB6B), _or], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 8))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(toutFini ? 'BRAVO, TOUT EST TERMINÉ' : (enCours ? 'REPRENDS OÙ TU T\'ES ARRÊTÉ' : 'TA PROCHAINE LEÇON'),
+            style: const TextStyle(color: _orFonce, fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+        const SizedBox(height: 10),
+        Text(suivante.titre,
+            style: const TextStyle(color: Color(0xFF2A1C00), fontSize: 22, fontWeight: FontWeight.w800, height: 1.2)),
+        const SizedBox(height: 4),
+        Text('Module ${suivante.module} · Leçon ${suivante.ordre}',
+            style: const TextStyle(color: _orFonce, fontSize: 13, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: _vert,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
-        ],
+          onPressed: () => _ouvrir(suivante),
+          icon: Icon(toutFini ? Icons.replay_rounded : Icons.play_arrow_rounded),
+          label: Text(toutFini ? 'Revoir' : (enCours ? 'Continuer' : 'Commencer')),
+        ),
       ]),
     );
   }
 
-  Widget _carteLecon(Lecon l) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: _vertClair,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => _ouvrir(l),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(color: _or, shape: BoxShape.circle),
-                child: Text('${l.ordre}',
-                    style: const TextStyle(color: _orFonce, fontSize: 18, fontWeight: FontWeight.w700)),
+  Widget _carteParcours(List<Lecon> lecons) {
+    final finies = lecons.where((l) => _etats[l.id] == 'finie').length;
+    final p = lecons.isEmpty ? 0.0 : finies / lecons.length;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+          color: _vertClair, borderRadius: BorderRadius.circular(20), border: Border.all(color: _trait)),
+      child: Row(children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(color: _vert, borderRadius: BorderRadius.circular(14)),
+          child: const Icon(Icons.agriculture_rounded, color: _or, size: 26),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Élevage de poulets de chair',
+                style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 9),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: p, minHeight: 6, color: _or, backgroundColor: _trait),
+            ),
+            const SizedBox(height: 6),
+            Text('$finies sur ${lecons.length} leçon${lecons.length > 1 ? 's' : ''} terminée${finies > 1 ? 's' : ''}',
+                style: const TextStyle(color: _texteDoux, fontSize: 12.5)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  List<Widget> _chemin(List<Lecon> lecons) {
+    final out = <Widget>[];
+    int? module;
+    final suivante = lecons.indexWhere((l) => _etats[l.id] != 'finie');
+    for (var i = 0; i < lecons.length; i++) {
+      final l = lecons[i];
+      if (l.module != module) {
+        module = l.module;
+        out.add(Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text('MODULE ${l.module}',
+              style: const TextStyle(color: _or, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2.2)),
+        ));
+      }
+      final etat = _etats[l.id] ?? (i == suivante ? 'suivante' : 'nouvelle');
+      out.add(_etape(l, etat, i == lecons.length - 1));
+    }
+    return out;
+  }
+
+  Widget _etape(Lecon l, String etat, bool derniere) {
+    final finie = etat == 'finie';
+    final active = etat == 'en_cours' || etat == 'suivante';
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: 42,
+          child: Column(children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: finie ? _or : (active ? _vertClair : _vert),
+                border: Border.all(color: finie || active ? _or : _trait, width: 2.5),
               ),
-              const SizedBox(width: 14),
+              child: finie
+                  ? const Icon(Icons.check_rounded, color: _orFonce, size: 22)
+                  : Text('${l.ordre}',
+                      style: TextStyle(color: active ? _or : _texteDoux, fontSize: 16, fontWeight: FontWeight.w800)),
+            ),
+            if (!derniere)
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Module ${l.module} · Leçon ${l.ordre}',
-                      style: const TextStyle(color: _texteDoux, fontSize: 12, letterSpacing: 0.5)),
-                  const SizedBox(height: 4),
-                  Text(l.titre,
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600, height: 1.25)),
-                ]),
+                child: Container(
+                  width: 3,
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  decoration: BoxDecoration(color: finie ? _or : _trait, borderRadius: BorderRadius.circular(2)),
+                ),
               ),
-              const Icon(Icons.play_circle_fill_rounded, color: _or, size: 34),
-            ]),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Material(
+              color: active ? _vertClair : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _ouvrir(l),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(l.titre,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w600, height: 1.25)),
+                        const SizedBox(height: 4),
+                        Text(finie ? 'Terminée' : (etat == 'en_cours' ? 'En cours' : 'Leçon ${l.ordre}'),
+                            style: TextStyle(color: finie ? _or : _texteDoux, fontSize: 12.5)),
+                      ]),
+                    ),
+                    Icon(finie ? Icons.replay_rounded : Icons.play_circle_fill_rounded,
+                        color: finie ? _texteDoux : _or, size: active ? 32 : 26),
+                  ]),
+                ),
+              ),
+            ),
           ),
         ),
-      ),
+      ]),
     );
   }
 
@@ -454,7 +644,10 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: _fini && !_quizFini && _avecQuiz
-              ? QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, source: _quizSource, onFin: () => setState(() => _quizFini = true))
+              ? QuizVue(key: ValueKey('quiz-$_voix'), voix: _voix!, source: _quizSource, onFin: () {
+                    _marquer(_leconId, 'finie');
+                    setState(() => _quizFini = true);
+                  })
               : GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapUp: _toucher,
