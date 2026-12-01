@@ -72,6 +72,15 @@ Future<List<Lecon>> listeLecons() async {
   return [for (final m in d['lecons'] as List) Lecon.depuis(m as Map)];
 }
 
+/// jsDelivr refuse les dépôts de plus de 50 Mo : voix et images sont lues directement sur GitHub.
+final _cdn = RegExp(r'https://cdn\.jsdelivr\.net/gh/barroapk/([^@/]+)@main/');
+dynamic _direct(dynamic d) {
+  if (d is String) return d.replaceAllMapped(_cdn, (m) => 'https://raw.githubusercontent.com/barroapk/${m[1]}/main/');
+  if (d is List) return [for (final x in d) _direct(x)];
+  if (d is Map) return <String, dynamic>{for (final e in d.entries) e.key as String: _direct(e.value)};
+  return d;
+}
+
 /// Lecture avec mémoire sur le téléphone.
 /// immuable = fichier versionné (ne change jamais) : jamais re-téléchargé.
 /// Sinon (catalogues) : ouvert depuis la mémoire, mis à jour en arrière-plan pour la fois suivante.
@@ -83,11 +92,11 @@ Future<dynamic> lireJsonWeb(String url, {bool immuable = false}) async {
     if (!immuable) {
       _telecharger(url).then((t) => prefs.setString(cle, t)).catchError((_) => false);
     }
-    return jsonDecode(cache);
+    return _direct(jsonDecode(cache));
   }
   final texte = await _telecharger(url);
   await prefs.setString(cle, texte);
-  return jsonDecode(texte);
+  return _direct(jsonDecode(texte));
 }
 
 /// Télécharge la version la plus récente et met la mémoire à jour.
@@ -95,7 +104,7 @@ Future<dynamic> lireJsonFrais(String url) async {
   final texte = await _telecharger(url);
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString('cache:$url', texte);
-  return jsonDecode(texte);
+  return _direct(jsonDecode(texte));
 }
 
 /// Même normalisation que le vérificateur d'ancres : minuscules, sans accents ni ponctuation.
