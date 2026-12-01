@@ -14,10 +14,20 @@ const cdnImages = 'https://cdn.jsdelivr.net/gh/barroapk/barro-images@main';
 
 /// Les catalogues changent souvent : lus directement sur GitHub (mémoire de 5 min),
 /// alors que jsDelivr peut garder une ancienne version jusqu'à 12 h.
-const catalogueVoix = 'https://raw.githubusercontent.com/barroapk/barro-voix/main/catalogue.json';
-const catalogueImages = 'https://raw.githubusercontent.com/barroapk/barro-images/main/catalogue.json';
+const catalogueVoix = '$cdnBarro/voix/catalogue.json';
+const catalogueImages = '$cdnBarro/images/catalogue.json';
 
 Future<String> _telecharger(String url) async {
+  try {
+    return await _telechargerUne(url);
+  } catch (_) {
+    final s = _secours(url);
+    if (s == url) rethrow;
+    return _telechargerUne(s);
+  }
+}
+
+Future<String> _telechargerUne(String url) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final req = await client.getUrl(Uri.parse(url));
@@ -32,7 +42,7 @@ Future<String> _telecharger(String url) async {
 }
 
 /// Leçons publiées par l'usine : liste et fichiers lus sur GitHub, gardés en mémoire (hors ligne).
-const depotLecons = 'https://raw.githubusercontent.com/barroapk/barro-lecons/main';
+const depotLecons = '$cdnBarro/lecons';
 
 /// Un fichier de leçon : dans l'app (assets/...) ou en ligne (https://...).
 Future<dynamic> lireSource(String chemin) async {
@@ -72,10 +82,25 @@ Future<List<Lecon>> listeLecons() async {
   return [for (final m in d['lecons'] as List) Lecon.depuis(m as Map)];
 }
 
-/// jsDelivr refuse les dépôts de plus de 50 Mo : voix et images sont lues directement sur GitHub.
-final _cdn = RegExp(r'https://cdn\.jsdelivr\.net/gh/barroapk/([^@/]+)@main/');
+/// Voix, images et leçons servies par Cloudflare Pages (gratuit, rapide en Afrique de l'Ouest).
+/// Si Cloudflare ne répond pas, l'app retente directement sur GitHub.
+const cdnBarro = 'https://barro-medias.pages.dev';
+const _depots = {'barro-voix': 'voix', 'barro-images': 'images', 'barro-lecons': 'lecons'};
+final _anciennes = RegExp(r'https://(?:cdn\.jsdelivr\.net/gh/barroapk/([a-z-]+)@main|raw\.githubusercontent\.com/barroapk/([a-z-]+)/main)/');
+String _versCdn(String u) => u.replaceAllMapped(_anciennes, (m) {
+      final d = m[1] ?? m[2]!;
+      return _depots.containsKey(d) ? '$cdnBarro/${_depots[d]}/' : m[0]!;
+    });
+String _secours(String u) {
+  for (final e in _depots.entries) {
+    if (u.startsWith('$cdnBarro/${e.value}/')) {
+      return u.replaceFirst('$cdnBarro/${e.value}/', 'https://raw.githubusercontent.com/barroapk/${e.key}/main/');
+    }
+  }
+  return u;
+}
 dynamic _direct(dynamic d) {
-  if (d is String) return d.replaceAllMapped(_cdn, (m) => 'https://raw.githubusercontent.com/barroapk/${m[1]}/main/');
+  if (d is String) return _versCdn(d);
   if (d is List) return [for (final x in d) _direct(x)];
   if (d is Map) return <String, dynamic>{for (final e in d.entries) e.key as String: _direct(e.value)};
   return d;
