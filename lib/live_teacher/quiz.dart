@@ -176,7 +176,7 @@ class _QuizVueState extends State<QuizVue> with WidgetsBindingObserver, SingleTi
       await _player.stop();
       if (jeton != _jeton) return false;
       await _player.setAudioSource(
-          ConcatenatingAudioSource(children: [for (final u in urls) AudioSource.uri(Uri.parse(u))]));
+          ConcatenatingAudioSource(children: [for (final u in urls) sourceAudio(u)]));
       if (jeton != _jeton) return false;
       _player.play();
       await _player.processingStateStream

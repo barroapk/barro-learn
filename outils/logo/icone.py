@@ -19,4 +19,5 @@ fond = fond.convert("RGB")
 for dossier, taille in {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}.items():
     p = os.path.join(sys.argv[2], dossier); os.makedirs(p, exist_ok=True)
     fond.resize((taille, taille), Image.LANCZOS).save(os.path.join(p, "ic_launcher.png"))
+fond.resize((256, 256), Image.LANCZOS).save(os.path.join(d, "embleme.png"))
 print("icône BARRO installée")

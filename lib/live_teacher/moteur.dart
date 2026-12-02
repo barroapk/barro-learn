@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:ui' show Offset;
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Moteur Live Teacher : relie la scène, les voix (barro-voix) et les images (barro-images).
@@ -104,6 +106,96 @@ dynamic _direct(dynamic d) {
   if (d is List) return [for (final x in d) _direct(x)];
   if (d is Map) return <String, dynamic>{for (final e in d.entries) e.key as String: _direct(e.value)};
   return d;
+}
+
+Directory? _dossierCache;
+Future<Directory> _cache() async {
+  if (_dossierCache != null) return _dossierCache!;
+  final base = await getApplicationSupportDirectory();
+  final d = Directory('${base.path}/medias');
+  if (!d.existsSync()) d.createSync(recursive: true);
+  return _dossierCache = d;
+}
+
+String _nomCache(String url) =>
+    url.replaceFirst(RegExp(r'^https?://[^/]+/'), '').replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+
+/// Un média (voix, image) est téléchargé une seule fois, puis lu depuis le téléphone : rapide et hors ligne.
+Future<String> enCache(String url) async {
+  if (!url.startsWith('http')) return url;
+  final d = await _cache();
+  final fichier = File('${d.path}/${_nomCache(url)}');
+  if (fichier.existsSync() && fichier.lengthSync() > 0) return fichier.path;
+  Future<void> charger(String u) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final rep = await (await client.getUrl(Uri.parse(u))).close();
+      if (rep.statusCode != 200) throw Exception('Téléchargement impossible (${rep.statusCode})');
+      final tmp = File('${fichier.path}.part');
+      await rep.pipe(tmp.openWrite());
+      await tmp.rename(fichier.path);
+    } finally {
+      client.close();
+    }
+  }
+
+  try {
+    await charger(url);
+  } catch (_) {
+    final s = _secours(url);
+    if (s == url) rethrow;
+    await charger(s);
+  }
+  return fichier.path;
+}
+
+/// Le fichier du téléphone s'il existe déjà, sinon l'adresse en ligne.
+String local(String url) {
+  final d = _dossierCache;
+  if (d == null || !url.startsWith('http')) return url;
+  final fichier = File('${d.path}/${_nomCache(url)}');
+  return fichier.existsSync() ? fichier.path : url;
+}
+
+AudioSource sourceAudio(String url) {
+  final l = local(url);
+  return l.startsWith('/') ? AudioSource.file(l) : AudioSource.uri(Uri.parse(l));
+}
+
+Future<void> _parPaquets(List<String> urls, [int n = 6]) async {
+  for (var i = 0; i < urls.length; i += n) {
+    await Future.wait([for (final u in urls.skip(i).take(n)) enCache(u).catchError((_) => u)]);
+  }
+}
+
+/// Télécharge en arrière-plan toute une leçon (cours, quiz, questions) pendant que l'élève est sur l'accueil.
+Future<void> prechargerLecon(String scene, String? quiz, String? questions) async {
+  final sources = [scene, if (quiz != null) quiz, if (questions != null) questions];
+  final voix = await voixDeLaLecon(sources);
+  await preparerScene(scene, voix);
+  final cat = await lireJsonWeb(catalogueVoix) as List;
+  final urls = <String>[];
+  for (final src in sources.skip(1)) {
+    final d = await lireSource(src) as Map;
+    for (final c in cat) {
+      if (c['scene'] == d['scene'] && c['voix'] == voix && c['actif'] == true) urls.add(c['audio'] as String);
+    }
+  }
+  await _parPaquets(urls);
+}
+
+Future<ScenePrete> _localiser(ScenePrete s) async {
+  final urls = [for (final x in s.segments) x.audioUrl, ...s.images.values.where((u) => !u.endsWith('.json'))];
+  try {
+    await _parPaquets(urls);
+  } catch (_) {}
+  return ScenePrete(
+    s.titre,
+    [for (final x in s.segments) SegmentPret(x.id, local(x.audioUrl), x.debutMs, x.dureeMs, texte: x.texte, mots: x.mots)],
+    s.evenements,
+    {for (final e in s.images.entries) e.key: e.value.endsWith('.json') ? e.value : local(e.value)},
+    s.dessins,
+  );
 }
 
 /// Lecture avec mémoire sur le téléphone.
@@ -213,12 +305,14 @@ Future<String> voixDeLaLecon(List<String> assets) async {
 Future<ScenePrete> preparerScene(String asset, String voix) async {
   final scene = Map<String, dynamic>.from(await lireSource(asset) as Map);
   final cats = await Future.wait([lireJsonWeb(catalogueVoix), lireJsonWeb(catalogueImages)]);
+  ScenePrete s;
   try {
-    return await _assembler(scene, voix, cats[0] as List, cats[1] as List);
+    s = await _assembler(scene, voix, cats[0] as List, cats[1] as List);
   } catch (_) {
     final frais = await Future.wait([lireJsonFrais(catalogueVoix), lireJsonFrais(catalogueImages)]);
-    return _assembler(scene, voix, frais[0] as List, frais[1] as List);
+    s = await _assembler(scene, voix, frais[0] as List, frais[1] as List);
   }
+  return _localiser(s);
 }
 
 Future<ScenePrete> _assembler(Map<String, dynamic> scene, String voix, List catVoix, List catImages) async {

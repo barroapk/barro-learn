@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -76,11 +77,15 @@ int calculerEcriture(String? texte, int ecart) {
   return math.max(400, math.min(voulu, ecart - 150));
 }
 
+Widget _imageMedia(String u, {ImageErrorWidgetBuilder? errorBuilder}) => u.startsWith('/')
+    ? Image.file(File(u), fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: errorBuilder)
+    : Image.network(u, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: errorBuilder);
+
 /// Environ 2,2 ms par pixel de trait, sans déborder sur le geste suivant.
-int calculerDessin(Dessin? d, int ecart) {
+int calculerDessin(Dessin? d, int ecart, [int marge = 150]) {
   if (d == null) return dureeImage;
   final voulu = (d.total * 2.2).clamp(1500, 7000).toInt();
-  return math.max(1200, math.min(voulu, ecart - 150));
+  return math.max(800, math.min(voulu, ecart - marge));
 }
 
 Offset _versBoite(Dessin d, Offset p, Size s) {
@@ -117,13 +122,13 @@ Map<String, ElementTableau> etatTableau(ScenePrete s, int t) {
                 ? (c['disposition'] as String).substring(10)
                 : null,
             dessin: c['dessin'] as String?,
-            dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 5000)) - e.tMs));
+            dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 5000)) - e.tMs, 1500));
       case 'recit.planche':
         els[id!] = ElementTableau(
             id: id, genre: 'image', zone: 'recit', tApparition: e.tMs,
             url: s.images[c['media']],
             dessin: c['dessin'] as String?,
-            dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 8000)) - e.tMs - 1500));
+            dureeDessin: calculerDessin(s.dessins[c['dessin']], ((c['_suivant'] as int?) ?? (e.tMs + 8000)) - e.tMs, 1500));
       case 'recit.fin':
         for (final x in els.values.where((y) => y.zone == 'recit' && y.tEfface == null)) {
           x.tEfface = e.tMs;
@@ -799,7 +804,7 @@ class _LiveBoardState extends State<LiveBoard> {
       borderRadius: BorderRadius.circular(12),
       child: e.url == null
           ? Container(color: const Color(0xFFEEEEEE))
-          : Image.network(e.url!, fit: BoxFit.contain, gaplessPlayback: true,
+          : _imageMedia(e.url!,
               errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEEEEE))),
     );
     Widget contenu;
