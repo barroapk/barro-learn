@@ -11,6 +11,7 @@ import 'moteur.dart';
 import 'question.dart';
 import 'quiz.dart';
 import 'tableau.dart';
+import 'examen.dart';
 
 const sceneAsset = 'assets/live_teacher/poulet-chair-scene-01.json';
 const demoAsset = 'assets/live_teacher/demo-gestes.json'; // APK de test seulement
@@ -41,6 +42,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   late Future<List<Lecon>> _lecons = _chargerLecons();
 
   Map<String, String> _etats = {};
+  String? _examen;
   String? _leconId;
 
   /// Leçons publiées par l'usine ; sans réseau ni mémoire : la leçon pilote intégrée.
@@ -60,6 +62,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       for (final x in l)
         if (p.getString('lecon:etat:${x.id}') != null) x.id: p.getString('lecon:etat:${x.id}')!,
     };
+    _examen = p.getString(cleExamen('poulet-chair'));
     _precharger(l);
     return l;
   }
@@ -345,6 +348,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
                         style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 14),
                     ..._modules(lecons),
+                    _carteExamen(lecons),
                   ],
                 ],
               ),
@@ -411,8 +415,85 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
               _lancer(asset: demoRecitAsset, quiz: false);
             },
           ),
+          ListTile(
+            leading: const Icon(Icons.emoji_events_rounded, color: _or),
+            title: const Text("Examen final (test)", style: TextStyle(color: Colors.white)),
+            onTap: () {
+              Navigator.pop(c);
+              _lecons.then(_passerExamen);
+            },
+          ),
         ]),
       ),
+    );
+  }
+
+  static const _titreParcours = 'Élevage de poulets de chair';
+
+  Future<void> _passerExamen(List<Lecon> lecons) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => EcranExamen(lecons: lecons, parcours: 'poulet-chair', titreParcours: _titreParcours)));
+    if (mounted) setState(() => _lecons = _chargerLecons());
+  }
+
+  void _voirAttestation() {
+    final x = (_examen ?? '').split('|');
+    if (x.length < 4) return;
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => EcranAttestation(
+            nom: x[0],
+            titreParcours: _titreParcours,
+            score: int.tryParse(x[2]) ?? 0,
+            total: int.tryParse(x[3]) ?? nbQuestionsExamen,
+            date: DateTime.tryParse(x[1]) ?? DateTime.now())));
+  }
+
+  /// Examen final : verrouillé tant que toutes les leçons ne sont pas finies.
+  Widget _carteExamen(List<Lecon> lecons) {
+    final restantes = lecons.where((l) => _etats[l.id] != 'finie').length;
+    final ouvert = restantes == 0;
+    final reussi = _examen != null;
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        color: ouvert ? null : _vertClair,
+        gradient: ouvert ? const LinearGradient(colors: [Color(0xFFF7CB6B), _or]) : null,
+        border: Border.all(color: ouvert ? _or : _trait),
+      ),
+      child: Row(children: [
+        Icon(reussi ? Icons.workspace_premium_rounded : (ouvert ? Icons.emoji_events_rounded : Icons.lock_rounded),
+            color: ouvert ? _vert : _texteDoux, size: 34),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('EXAMEN FINAL',
+                style: TextStyle(
+                    color: ouvert ? _orFonce : _texteDoux, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+            const SizedBox(height: 3),
+            Text(
+                reussi
+                    ? 'Réussi ! Ton attestation t\'attend'
+                    : (ouvert
+                        ? '15 questions · attestation BARRO'
+                        : 'Termine encore ${restantes == 1 ? '1 leçon' : '$restantes leçons'} pour le débloquer'),
+                style: TextStyle(
+                    color: ouvert ? const Color(0xFF2A1C00) : Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+        if (ouvert) ...[
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: _vert,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            onPressed: () => reussi ? _voirAttestation() : _passerExamen(lecons),
+            child: Text(reussi ? 'Voir' : 'Commencer'),
+          ),
+        ],
+      ]),
     );
   }
 
