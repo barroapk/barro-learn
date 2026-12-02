@@ -58,6 +58,8 @@ const experiencesLabo = <Experience>[
       Icons.meeting_room_rounded),
   Experience('microscope', 'Le microscope', 'Découvre ses pièces et observe les cellules de l\'oignon', 'assets/labo/microscope.html',
       Icons.biotech_rounded),
+  Experience('meb', 'Microscope électronique', 'Pollen, sel, œil de mouche : voir l\'invisible', 'assets/labo/meb.html',
+      Icons.blur_on_rounded),
   Experience('chimie', 'Poste de chimie', 'Acides, bases, pH et indicateurs, avec le bissap', 'assets/labo/chimie.html',
       Icons.science_rounded),
 ];

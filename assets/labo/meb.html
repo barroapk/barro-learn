@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BARRO Labo — Le microscope électronique (MEB)</title>
+<style>
+  :root { --vert:#0E3B2E; --vert2:#185C47; --or:#F2B544; --doux:#CFE8DD; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0b2c22; font-family:system-ui,-apple-system,Roboto,sans-serif; color:#fff; }
+  #scene { position:fixed; inset:0; }
+  .haut { position:fixed; top:0; left:0; right:0; padding:12px 14px 8px; display:flex; align-items:center; gap:10px;
+          background:linear-gradient(#0b2c22ee,#0b2c2200); pointer-events:none; }
+  .haut h1 { margin:0; font-size:17px; font-weight:800; letter-spacing:.3px; }
+  .haut .etiq { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--or); }
+  #mission { position:fixed; top:58px; left:12px; right:12px; background:#0E3B2Ef2; border:1px solid #2C6B57; border-radius:16px;
+             padding:10px 12px; display:flex; gap:10px; align-items:center; }
+  #mission .num { width:30px; height:30px; flex:none; border-radius:50%; background:var(--or); color:#2A1C00; font-weight:900;
+                  display:grid; place-items:center; font-size:14px; }
+  #mission .txt { font-size:14px; line-height:1.3; }
+  #mission .barre { position:absolute; left:12px; right:12px; bottom:-1px; height:3px; border-radius:3px; background:#2C6B57; overflow:hidden; }
+  #mission .barre i { display:block; height:100%; width:0; background:var(--or); transition:width .5s; }
+  #info { position:fixed; left:12px; right:12px; bottom:246px; background:#fffdf6; color:#1b1b1b; border-radius:16px; padding:12px 14px;
+          box-shadow:0 8px 30px #0006; transform:translateY(20px); opacity:0; pointer-events:none; transition:.25s; z-index:4; }
+  #info.vu { transform:none; opacity:1; pointer-events:auto; }
+  #info b { color:var(--vert); font-size:15px; display:block; margin-bottom:3px; }
+  #info span { font-size:13.5px; line-height:1.35; }
+  #jauge { position:fixed; right:12px; top:128px; width:76px; background:#0E3B2Ef2; border:1px solid #2C6B57; border-radius:12px;
+           padding:6px 4px; text-align:center; font-size:11px; color:var(--doux); display:none; }
+  #jauge.vu { display:block; }
+  #jauge .tube { height:84px; width:16px; margin:5px auto; background:#06201a; border-radius:8px; position:relative; overflow:hidden; border:1px solid #2C6B57; }
+  #jauge .tube i { position:absolute; left:0; right:0; bottom:0; height:100%; background:linear-gradient(#9cc4ff,#2f7bff); }
+  #jauge b { display:block; color:#fff; font-size:11.5px; }
+  .bas { position:fixed; left:0; right:0; bottom:0; padding:10px 12px 14px; background:linear-gradient(#0b2c2200,#0b2c22 22%); }
+  .ligne { display:flex; gap:7px; margin-bottom:7px; }
+  button { font:inherit; border:1px solid #2C6B57; background:var(--vert2); color:#fff; border-radius:12px; padding:8px 6px;
+           font-size:13px; font-weight:700; flex:1; min-height:44px; }
+  button.actif { background:var(--or); color:#2A1C00; border-color:var(--or); }
+  button.off { opacity:.45; }
+  button.grand { background:var(--or); color:#2A1C00; border-color:var(--or); font-size:15px; padding:12px; }
+  .reg { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--doux); margin:4px 2px; }
+  .reg label { width:100px; flex:none; }
+  .reg output { width:64px; flex:none; text-align:right; color:#fff; font-weight:700; }
+  input[type=range] { flex:1; accent-color:var(--or); height:30px; }
+  #ecran { position:fixed; inset:0; background:#050607; display:none; flex-direction:column; align-items:center; justify-content:center;
+           z-index:5; overflow-y:auto; padding:10px 0; }
+  #ecran.vu { display:flex; }
+  #ecran .titre { font-size:12px; font-weight:800; letter-spacing:1.5px; color:var(--or); margin-bottom:6px; }
+  .cadre { position:relative; width:min(96vw, 540px, calc(50vh * 4 / 3)); border:3px solid #1d2227; border-radius:6px; overflow:hidden; background:#000; }
+  #vue { display:block; width:100%; height:auto; }
+  .badge { position:absolute; left:8px; top:8px; background:#000b; color:var(--or); font-size:11px; font-weight:800; letter-spacing:1px;
+           padding:4px 8px; border-radius:6px; }
+  .echelle { position:absolute; left:0; right:0; bottom:6px; padding:0 10px; text-align:right; font:700 11px monospace; color:#fff; text-shadow:0 0 3px #000; }
+  .echelle i { display:inline-block; height:5px; background:#fff; vertical-align:middle; margin-right:6px; box-shadow:0 0 3px #000; }
+  #dData { width:min(96vw, 540px, calc(50vh * 4 / 3)); background:#111; color:#ddd; font:12px monospace; padding:5px 8px; border-radius:0 0 6px 6px; }
+  #ecran .legende { margin:8px 0 4px; color:var(--doux); font-size:13px; text-align:center; padding:0 16px; min-height:36px; max-width:560px; line-height:1.35; }
+  #ecran .regs { width:min(94vw,480px); }
+  #compare { position:fixed; inset:0; display:none; place-items:center; background:#0b2c22e6; z-index:8; padding:14px; overflow-y:auto; }
+  #compare.vu { display:grid; }
+  #compare .carte { background:#fffdf6; color:#1b1b1b; border-radius:18px; padding:14px; max-width:520px; width:100%; }
+  #compare h3 { margin:0 0 8px; color:var(--vert); font-size:18px; }
+  #compare table { width:100%; border-collapse:collapse; font-size:12.5px; margin-bottom:8px; }
+  #compare td, #compare th { border-bottom:1px solid #e3dfd2; padding:5px 4px; text-align:left; vertical-align:top; }
+  #compare th { color:var(--vert2); }
+  #compare .q { font-weight:800; margin:10px 0 6px; color:var(--vert); }
+  #compare .rep { display:block; width:100%; text-align:left; margin-bottom:6px; background:#eef3ef; color:var(--vert); border-color:#d5e2da; }
+  #compare .rep.faux { background:#fde8e4; border-color:#f0b9ad; }
+  #compare .rep.vrai { background:var(--or); color:#2A1C00; }
+  #cRep { font-size:13px; min-height:18px; margin:4px 0 0; }
+  #bravo { position:fixed; inset:0; display:none; place-items:center; background:#0b2c22ee; z-index:9; text-align:center; padding:20px; overflow-y:auto; }
+  #bravo.vu { display:grid; }
+  #bravo h2 { color:var(--or); font-size:28px; margin:8px 0; }
+  #bravo ul { text-align:left; color:#CFE8DD; line-height:1.45; font-size:14px; max-width:460px; margin:0 auto 14px; padding-left:20px; }
+  #charge { position:fixed; inset:0; display:grid; place-items:center; color:var(--doux); font-size:14px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="charge">Préparation du laboratoire…</div>
+<canvas id="scene"></canvas>
+<div class="haut"><div><div class="etiq">LABORATOIRE BARRO</div><h1>Le microscope électronique</h1></div><button id="bSalle" style="pointer-events:auto;flex:none;margin-left:auto;margin-right:54px;padding:8px 14px">Salle</button></div>
+<div id="mission"><div class="num" id="mNum">1</div><div class="txt" id="mTxt"></div><div class="barre"><i id="mBarre"></i></div></div>
+<div id="jauge">Pression<div class="tube"><i id="jNiv"></i></div><b id="jVal">10⁵ Pa</b><span id="jEtat">air</span></div>
+<div id="info"><b id="iNom"></b><span id="iTxt"></span></div>
+<div class="bas">
+  <div class="ligne"><button id="e_pollen">Pollen</button><button id="e_sel">Sel</button><button id="e_oeil">Œil de mouche</button></div>
+  <div class="ligne"><button id="bMet">Métalliser</button><button id="bPorte">Ouvrir</button><button id="bPlacer">Placer</button><button id="bVide">Vide</button></div>
+  <div class="ligne"><button id="k5">5 kV</button><button id="k15">15 kV</button><button id="k30">30 kV</button><button id="bFx" class="off">Faisceau</button></div>
+  <div class="ligne" style="margin:2px 0 0"><button class="grand" id="bVoir">Voir l'image sur l'écran</button></div>
+</div>
+<div id="ecran">
+  <div class="titre">ÉCRAN DU BARRO MEB-1</div>
+  <div class="cadre"><canvas id="vue" width="800" height="600"></canvas><span class="badge">IMAGE SIMULÉE · niveaux de gris</span>
+    <div class="echelle"><i id="dBar"></i><span id="dEch"></span></div></div>
+  <div id="dData"></div>
+  <div class="legende" id="oLeg"></div>
+  <div class="regs">
+    <div class="reg"><label>Grossissement</label><input id="gross" type="range" min="0" max="11" step="1" value="2"><output id="gVal">x100</output></div>
+    <div class="reg"><label>Mise au point</label><input id="map" type="range" min="0" max="1000" value="300"></div>
+    <div class="reg"><label>Réglage fin</label><input id="fin" type="range" min="0" max="1000" value="500"></div>
+    <div class="ligne" style="margin-top:8px"><button id="q5">5 kV</button><button id="q15">15 kV</button><button id="q30">30 kV</button><button id="bFermer">Retour</button></div>
+  </div>
+</div>
+<div id="compare"><div class="carte">
+  <h3>Microscope optique ou MEB ?</h3>
+  <table><tr><th></th><th>Microscope optique</th><th>MEB</th></tr>
+    <tr><td>Ce qui « éclaire »</td><td>la lumière visible</td><td>un faisceau d'électrons</td></tr>
+    <tr><td>Longueur d'onde</td><td>environ 400 à 700 nm</td><td id="cLambda"></td></tr>
+    <tr><td>Plus petit détail</td><td>environ 200 nm</td><td>environ 1 nm (meilleurs appareils)</td></tr>
+    <tr><td>Grossissement</td><td>jusqu'à environ x1 000</td><td>d'environ x20 à plus de x100 000</td></tr>
+    <tr><td>Couleurs</td><td>vraies couleurs</td><td>niveaux de gris</td></tr></table>
+  <div id="cNote" style="font-size:13px;line-height:1.35"></div>
+  <div class="q">Pourquoi le MEB voit-il beaucoup plus petit ?</div>
+  <button class="rep" data-r="0">Parce que ses écrans sont plus grands.</button>
+  <button class="rep" data-r="1">Parce que les électrons ont une longueur d'onde bien plus courte que la lumière.</button>
+  <button class="rep" data-r="2">Parce que la couche d'or grossit l'échantillon.</button>
+  <p id="cRep"></p>
+</div></div>
+<div id="bravo"><div><div style="font-size:56px">🔬</div><h2>Bravo, chercheur !</h2>
+  <p style="color:#fff;font-weight:700;margin:0 0 8px">Ce qu'il faut retenir :</p>
+  <ul>
+    <li>Le MEB balaie l'échantillon, ligne par ligne, avec un faisceau d'électrons, dans le vide.</li>
+    <li>Un échantillon qui ne conduit pas l'électricité est d'abord couvert d'une très fine couche d'or ou de carbone : c'est la métallisation.</li>
+    <li>Les électrons sont accélérés par une tension de quelques kV à environ 30 kV.</li>
+    <li>L'image est en noir et blanc (niveaux de gris). Les couleurs des images du MEB dans les médias sont ajoutées après.</li>
+    <li>Le grossissement va d'environ x20 à plus de x100 000, car les électrons ont une longueur d'onde bien plus courte que la lumière.</li>
+  </ul>
+  <div class="ligne" style="max-width:420px;margin:0 auto"><button class="grand" id="bRejouer">Explorer librement</button><button id="bSalle2">Retour à la salle</button></div></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const $ = id => document.getElementById(id);
+const parle = m => { try { window.BarroLabo && BarroLabo.postMessage(m); } catch (e) {} };
+const alea = s => () => (s = (s * 9301 + 49297) % 233280) / 233280;
+const hache = (i, j, k) => {            // nombre pseudo-aléatoire fixe pour une case (i, j)
+  let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(k | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1103515245); h ^= h >>> 16; return (h >>> 0) / 4294967296;
+};
+const fr = n => n.toLocaleString('fr-FR');
+
+// ───────────── état de l'expérience ─────────────
+const MAGS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
+const champ = gi => 100000 / MAGS[gi];           // largeur de l'image en µm (pour une image de 10 cm de large)
+const ECH = {
+  pollen: { nom: 'Grain de pollen', court: 'pollen', coul: 0xe2b93c, net: 0.58 },
+  sel: { nom: 'Cristaux de sel', court: 'sel', coul: 0xf4f4ee, net: 0.44 },
+  oeil: { nom: 'Œil de mouche', court: 'œil de mouche', coul: 0x4a2a22, net: 0.66 },
+};
+const etat = { ech: null, met: 0, metEnCours: false, metal: false, place: false, ouverte: false, vide: 0, pompe: false,
+               faisceau: false, kv: 15, gi: 2, map: 0.3, fin: 0.5, regarde: false, compris: false };
+let sale = true;   // l'image 3D est redessinée seulement quand quelque chose change
+const mise = () => etat.map + (etat.fin - 0.5) * 0.08;
+const portee = () => 0.34 - etat.gi * 0.018;          // plus on grossit, plus la mise au point est délicate
+const flou = () => etat.ech ? Math.min(1, Math.abs(mise() - ECH[etat.ech].net) / portee()) : 1;
+const pret = () => etat.faisceau && etat.vide >= 1 && etat.place && !etat.ouverte;
+
+// ───────────── scène 3D ─────────────
+const canvas = $('scene');
+const rendu = new THREE.WebGLRenderer({ canvas, antialias: true });
+rendu.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+rendu.setSize(innerWidth, innerHeight);
+rendu.toneMapping = THREE.ACESFilmicToneMapping;
+rendu.toneMappingExposure = 1.05;
+rendu.shadowMap.enabled = true;
+rendu.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b2c22);
+scene.fog = new THREE.Fog(0x0b2c22, 110, 220);
+const pmrem = new THREE.PMREMGenerator(rendu);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 400);
+const ctrl = new OrbitControls(camera, canvas);
+ctrl.target.set(1, 5, 0);
+ctrl.enableDamping = true; ctrl.dampingFactor = 0.08;
+ctrl.minDistance = 14; ctrl.maxDistance = 120; ctrl.maxPolarAngle = Math.PI * 0.49; ctrl.enablePan = false;
+function cadrer() {
+  camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 50 : 38; camera.updateProjectionMatrix();
+}
+cadrer();
+{ const hf = 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+  const d = Math.min(110, Math.max(46, 21 / Math.tan(hf / 2)));
+  camera.position.copy(ctrl.target).add(new THREE.Vector3(0.3, 0.45, 1).normalize().multiplyScalar(d)); }
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x1d3b30, 0.6));
+const soleil = new THREE.DirectionalLight(0xffffff, 2.2);
+soleil.position.set(20, 44, 26); soleil.castShadow = true;
+soleil.shadow.mapSize.set(1024, 1024); soleil.shadow.camera.left = -30; soleil.shadow.camera.right = 30;
+soleil.shadow.camera.top = 30; soleil.shadow.camera.bottom = -30; soleil.shadow.bias = -0.0005;
+scene.add(soleil);
+
+// textures dessinées
+function etiquette(w, h, dessin) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; dessin(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const brosse = (() => {                 // aluminium brossé : fines rayures horizontales
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = alea(3);
+  g.fillStyle = '#c4c9cf'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1400; i++) {
+    const y = r() * 256, l = 30 + r() * 200, x = r() * 256;
+    g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${0.05 + r() * 0.12})` : `rgba(60,66,72,${0.04 + r() * 0.1})`;
+    g.fillRect(x, y, l, 1); g.fillRect(x - 256, y, l, 1);
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+const crante = (() => {                       // molette crantée : bandes en relief
+  const c = document.createElement('canvas'); c.width = 256; c.height = 8;
+  const g = c.getContext('2d'); for (let i = 0; i < 64; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(i * 4, 0, 4, 8); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+
+// matériaux
+const alu = new THREE.MeshStandardMaterial({ map: brosse, metalness: 0.85, roughness: 0.36 });
+const aluFonce = new THREE.MeshStandardMaterial({ map: brosse, color: 0x8b929a, metalness: 0.8, roughness: 0.42 });
+const led = new THREE.MeshStandardMaterial({ color: 0x1f6fff, emissive: 0x2f7bff, emissiveIntensity: 1.6 });
+const ledCol = new THREE.MeshStandardMaterial({ color: 0x1f6fff, emissive: 0x2f7bff, emissiveIntensity: 1.2 });
+const noirMat = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.45, metalness: 0.2 });
+const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.12, metalness: 1 });
+const caoutchouc = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 });
+const verre = new THREE.MeshPhysicalMaterial({ color: 0xcfeff5, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false });
+const orMat = new THREE.MeshStandardMaterial({ color: 0xd9a93a, metalness: 1, roughness: 0.25 });
+const moletteMat = new THREE.MeshStandardMaterial({ color: 0x202428, roughness: 0.5, metalness: 0.4, bumpMap: crante, bumpScale: 0.6 });
+
+const pieces = [];   // objets que l'on peut toucher
+const piece = (m, id) => { m.userData.piece = id; m.castShadow = true; m.receiveShadow = true; pieces.push(m); return m; };
+const M = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+const plan = (w, h, tex, basic) => new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+  basic ? new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.2 }));
+
+// paillasse grise
+const dessus = M(new THREE.BoxGeometry(50, 1.4, 23), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.7 }), 0, -0.7, 0);
+dessus.receiveShadow = true;
+M(new THREE.BoxGeometry(48, 14, 21), new THREE.MeshStandardMaterial({ color: 0xe2e5e8, roughness: 0.6 }), 0, -8.4, -0.5);
+for (const x of [-12, 0, 12]) M(new THREE.BoxGeometry(0.14, 12, 0.06), noirMat, x, -8.4, 10.02);
+for (const x of [-13.2, -10.8, -1.2, 1.2, 10.8, 13.2]) M(new THREE.BoxGeometry(0.25, 2.2, 0.3), chrome, x, -4.4, 10.1);
+
+// ── le MEB ──
+const meb = new THREE.Group(); meb.position.set(-4, 0, -1); scene.add(meb);
+piece(M(new RoundedBoxGeometry(17, 3, 13, 3, 0.4), alu, 0, 1.5, 0, meb), 'bati');
+M(new THREE.BoxGeometry(15, 0.16, 0.08), led, 0, 0.75, 6.52, meb);
+const plaque = plan(4.8, 1.05, etiquette(512, 112, (g, w, h) => {
+  g.fillStyle = '#20262c'; g.fillRect(0, 0, w, h); g.fillStyle = '#e9eef2'; g.font = '800 58px system-ui,sans-serif';
+  g.textBaseline = 'middle'; g.fillText('BARRO MEB-1', 24, h / 2 + 2); g.fillStyle = '#2f7bff'; g.fillRect(w - 46, h / 2 - 10, 20, 20); }));
+plaque.position.set(-4.6, 1.75, 6.52); meb.add(plaque);
+// chambre
+piece(M(new RoundedBoxGeometry(11, 8.5, 10, 4, 0.6), alu, 0, 7.25, -0.5, meb), 'chambre');
+M(new THREE.PlaneGeometry(8, 6.4), new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: 1 }), 0, 7.0, 4.51, meb);
+// porte-tiroir avec hublot (la platine est fixée derrière la porte)
+const porte = new THREE.Group(); porte.position.set(0, 7.0, 4.5); meb.add(porte);
+piece(M(new RoundedBoxGeometry(8.6, 6.9, 0.9, 3, 0.3), aluFonce, 0, 0, 0.45, porte), 'chambre');
+M(new THREE.CircleGeometry(1.25, 32), new THREE.MeshBasicMaterial({ color: 0x05080c }), 0, 1.1, 0.905, porte);
+piece(M(new THREE.CircleGeometry(1.25, 32), verre, 0, 1.1, 0.92, porte), 'chambre');
+M(new THREE.TorusGeometry(1.32, 0.2, 10, 40), chrome, 0, 1.1, 0.92, porte);
+M(new THREE.TorusGeometry(1.66, 0.05, 6, 48), led, 0, 1.1, 0.91, porte);
+M(new THREE.BoxGeometry(3.2, 0.35, 0.35), chrome, 0, -2.2, 1.3, porte);
+for (const x of [-1.4, 1.4]) M(new THREE.BoxGeometry(0.3, 0.3, 0.45), chrome, x, -2.2, 1.05, porte);
+M(new THREE.BoxGeometry(1.0, 0.4, 3.0), aluFonce, 0, -1.9, -1.5, porte);
+piece(M(new THREE.CylinderGeometry(2.0, 2.0, 0.4, 32), aluFonce, 0, -1.9, -3.2, porte), 'platine');
+const repere = new THREE.Object3D(); repere.position.set(0, -1.46, -3.2); porte.add(repere);
+// colonne électronique
+const colonne = new THREE.Group(); colonne.position.set(0, 11.5, -0.5); meb.add(colonne);
+piece(M(new THREE.CylinderGeometry(2.4, 3.3, 2.2, 40), alu, 0, 1.1, 0, colonne), 'colonne');
+piece(M(new THREE.CylinderGeometry(2.9, 2.9, 0.45, 40), aluFonce, 0, 2.4, 0, colonne), 'colonne');
+piece(M(new THREE.CylinderGeometry(2.1, 2.1, 9, 40), alu, 0, 7.1, 0, colonne), 'colonne');
+for (const y of [5.6, 9.4]) {
+  piece(M(new THREE.CylinderGeometry(2.6, 2.6, 0.45, 40), aluFonce, 0, y, 0, colonne), 'colonne');
+  M(new THREE.TorusGeometry(2.62, 0.07, 6, 56), ledCol, 0, y + 0.25, 0, colonne).rotation.x = Math.PI / 2;
+}
+piece(M(new THREE.CylinderGeometry(2.75, 2.75, 3.4, 40), aluFonce, 0, 13.3, 0, colonne), 'canon');
+piece(M(new THREE.SphereGeometry(2.75, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), alu, 0, 15.0, 0, colonne), 'canon');
+piece(M(new THREE.CylinderGeometry(0.6, 0.8, 0.8, 20), chrome, 0, 17.9, 0, colonne), 'canon');
+const picto = plan(1.7, 1.5, etiquette(128, 112, (g) => {         // pictogramme « danger électrique »
+  g.fillStyle = '#F2C230'; g.strokeStyle = '#111'; g.lineWidth = 7; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(64, 6); g.lineTo(122, 106); g.lineTo(6, 106); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#111'; g.beginPath(); g.moveTo(70, 34); g.lineTo(50, 72); g.lineTo(64, 72); g.lineTo(56, 98); g.lineTo(80, 60);
+  g.lineTo(66, 60); g.lineTo(76, 34); g.closePath(); g.fill(); }));
+picto.position.set(0, 13.3, 2.77); colonne.add(picto); picto.material.transparent = true;
+const cable = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 15.2, -2.3), new THREE.Vector3(0, 16.4, -5.2),
+  new THREE.Vector3(0, 9, -6.9), new THREE.Vector3(0, -6, -6.4), new THREE.Vector3(1.5, -8.4, -5.6)]);
+piece(M(new THREE.TubeGeometry(cable, 40, 0.38, 8), caoutchouc, 0, 0, 0, colonne), 'cable');
+// détecteur d'électrons secondaires, sur le côté de la chambre
+const det = new THREE.Group(); det.position.set(5.5, 9.3, 1.6); det.rotation.z = 0.42; meb.add(det);
+piece(M(new THREE.CylinderGeometry(1.15, 1.15, 0.4, 24), aluFonce, 0.2, 0, 0, det), 'detecteur').rotation.z = Math.PI / 2;
+piece(M(new THREE.CylinderGeometry(0.65, 0.65, 4, 24), alu, 2.2, 0, 0, det), 'detecteur').rotation.z = Math.PI / 2;
+piece(M(new RoundedBoxGeometry(1.8, 1.8, 1.8, 3, 0.3), aluFonce, 4.6, 0, 0, det), 'detecteur');
+M(new THREE.BoxGeometry(0.5, 0.12, 0.05), led, 4.6, 0.3, 0.92, det);
+// pompe à vide
+piece(M(new THREE.CylinderGeometry(1.3, 1.3, 3.4, 32), aluFonce, -7, 4.7, -3.5, meb), 'pompe');
+piece(M(new THREE.CylinderGeometry(1.55, 1.55, 0.35, 32), chrome, -7, 6.55, -3.5, meb), 'pompe');
+
+// ── le métalliseur (dépôt d'or) ──
+const metal = new THREE.Group(); metal.position.set(-17, 0, 1); scene.add(metal);
+piece(M(new RoundedBoxGeometry(6.4, 3.2, 6.4, 3, 0.4), alu, 0, 1.6, 0, metal), 'metalliseur');
+const plMet = plan(3.6, 0.8, etiquette(256, 56, (g, w, h) => { g.fillStyle = '#20262c'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#e9eef2'; g.font = '800 26px system-ui,sans-serif'; g.textBaseline = 'middle'; g.fillText('MÉTALLISEUR', 14, h / 2 + 1); }));
+plMet.position.set(0, 2.0, 3.21); metal.add(plMet);
+M(new THREE.CylinderGeometry(2.5, 2.5, 0.15, 40), chrome, 0, 3.27, 0, metal);
+M(new THREE.CylinderGeometry(1.0, 1.0, 0.2, 32), orMat, 0, 5.45, 0, metal);
+M(new THREE.CylinderGeometry(0.15, 0.15, 0.4, 8), chrome, 0, 5.75, 0, metal);
+piece(M(new THREE.SphereGeometry(2.4, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), verre, 0, 3.3, 0, metal), 'metalliseur');
+const plasma = M(new THREE.SphereGeometry(2.2, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x9b6bff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 3.3, 0, metal);
+// support à plots
+piece(M(new RoundedBoxGeometry(3.6, 1.2, 2.4, 2, 0.2), aluFonce, -13.2, 0.6, 8), 'echantillon');
+
+// ── le plot porte-échantillon ──
+const plot = new THREE.Group(); plot.scale.setScalar(1.6); scene.add(plot);
+piece(M(new THREE.CylinderGeometry(0.65, 0.65, 0.18, 24), alu, 0, 0, 0, plot), 'echantillon');
+M(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 10), alu, 0, -0.44, 0, plot);
+M(new THREE.CylinderGeometry(0.56, 0.56, 0.02, 24), noirMat, 0, 0.1, 0, plot);
+const echMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
+const echMesh = piece(M(new THREE.CylinderGeometry(0.46, 0.5, 0.12, 24), echMat, 0, 0.16, 0, plot), 'echantillon');
+echMesh.visible = false;
+const POS_SUPPORT = new THREE.Vector3(-13.2, 1.35, 8), POS_MET = new THREE.Vector3(-17, 3.5, 1);
+plot.position.copy(POS_SUPPORT);
+const baseCoul = new THREE.Color(), OR = new THREE.Color(0xd9a93a);
+
+// ── les deux écrans ──
+const ec1 = document.createElement('canvas'); ec1.width = 384; ec1.height = 288; const e1 = ec1.getContext('2d');
+const ec2 = document.createElement('canvas'); ec2.width = 384; ec2.height = 288; const e2 = ec2.getContext('2d');
+const tex1 = new THREE.CanvasTexture(ec1), tex2 = new THREE.CanvasTexture(ec2);
+tex1.colorSpace = tex2.colorSpace = THREE.SRGBColorSpace;
+[[10.5, -0.12, tex1], [18.6, -0.3, tex2]].forEach(([x, ry, tex]) => {
+  const m = new THREE.Group(); m.position.set(x, 0, -3.6); m.rotation.y = ry; scene.add(m);
+  M(new RoundedBoxGeometry(3.2, 0.3, 2.2, 2, 0.1), noirMat, 0, 0.15, 0, m).castShadow = true;
+  M(new THREE.CylinderGeometry(0.28, 0.28, 3.4, 12), noirMat, 0, 1.9, -0.3, m).castShadow = true;
+  piece(M(new RoundedBoxGeometry(7.8, 5.95, 0.45, 2, 0.15), noirMat, 0, 6.3, 0, m), 'ecran');
+  const s = plan(7.4, 5.55, tex, true); s.position.set(0, 6.3, 0.235); m.add(s); s.userData.piece = 'ecran'; pieces.push(s);
+  M(new THREE.BoxGeometry(0.6, 0.08, 0.04), led, 3.2, 3.42, 0.24, m);
+});
+
+// ── la console à molettes ──
+const console3d = new THREE.Group(); console3d.position.set(14.6, 0, 5.2); scene.add(console3d);
+piece(M(new RoundedBoxGeometry(11, 1.3, 4.4, 3, 0.3), aluFonce, 0, 0.65, 0, console3d), 'console');
+const dessusCons = plan(10.4, 3.8, etiquette(520, 190, (g, w, h) => {
+  g.fillStyle = '#1b2026'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#cfd6dc'; g.font = '700 19px system-ui,sans-serif'; g.textAlign = 'center';
+  [['TENSION kV', 90], ['GROSSISSEMENT', 260], ['MISE AU POINT', 430]].forEach(([t, x]) => {
+    g.fillText(t, x, 172); g.strokeStyle = '#59636d'; g.lineWidth = 2;
+    for (let k = 0; k < 9; k++) { const a = Math.PI * (0.8 + k * 0.175); g.beginPath();
+      g.moveTo(x + Math.cos(a) * 58, 82 + Math.sin(a) * 58); g.lineTo(x + Math.cos(a) * 66, 82 + Math.sin(a) * 66); g.stroke(); } });
+  g.fillStyle = '#2f7bff'; g.fillRect(16, 12, 60, 5); g.fillStyle = '#9aa5ae'; g.font = '700 14px system-ui'; g.textAlign = 'right';
+  g.fillText('BARRO MEB-1', w - 14, 22); }));
+dessusCons.rotation.x = -Math.PI / 2; dessusCons.position.set(0, 1.31, 0); console3d.add(dessusCons);
+dessusCons.userData.piece = 'console'; pieces.push(dessusCons);
+const molettes = [['mKV', -3.4], ['mGross', 0], ['mMap', 3.4]].map(([id, x]) => {
+  const m = piece(M(new THREE.CylinderGeometry(0.85, 0.95, 0.9, 40), moletteMat, x, 1.75, -0.3, console3d), id);
+  const trait = M(new THREE.BoxGeometry(0.1, 0.05, 0.62), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0.47, -0.42, m);
+  trait.userData.piece = id; return m;
+});
+M(new THREE.BoxGeometry(10, 0.12, 0.06), led, 0, 0.35, 2.22, console3d);
+
+// ───────────── textes des parties ─────────────
+const PIECES = {
+  colonne: ['La colonne électronique', 'Un tube sous vide. Ses lentilles magnétiques (des bobines) resserrent les électrons en un faisceau très fin, qui balaie l\'échantillon.'],
+  canon: ['Le canon à électrons', 'En haut de la colonne. Il produit les électrons et les accélère avec une haute tension, de quelques kV à environ 30 kV. Danger : haute tension, on ne l\'ouvre jamais.'],
+  chambre: ['La chambre à échantillon', 'On y place l\'échantillon, puis on y fait le vide : sans air, les électrons avancent sans être arrêtés. Le hublot permet de regarder dedans.'],
+  platine: ['La platine', 'Le support mobile qui tient l\'échantillon sous le faisceau. Ici, elle sort avec la porte, comme un tiroir.'],
+  detecteur: ['Le détecteur', 'Il capte les électrons renvoyés par l\'échantillon. Plus il en reçoit, plus le point de l\'image est clair : c\'est pour cela que l\'image est en niveaux de gris.'],
+  ecran: ['Les écrans de contrôle', 'À gauche : l\'image du MEB, en niveaux de gris. À droite : le vide, la tension et le grossissement.'],
+  console: ['La console', 'Ses molettes règlent la tension, le grossissement et la mise au point.'],
+  mKV: ['Molette de tension', 'Elle choisit la tension d\'accélération des électrons : 5, 15 ou 30 kV.'],
+  mGross: ['Molette de grossissement', 'Elle change la taille de la zone balayée : plus la zone est petite, plus l\'image grossit.'],
+  mMap: ['Molette de mise au point', 'Elle règle la lentille finale pour que le faisceau soit le plus fin possible sur l\'échantillon.'],
+  pompe: ['La pompe à vide', 'Elle retire l\'air de la chambre et de la colonne.'],
+  bati: ['Le bâti', 'Le socle lourd du MEB. Il amortit les vibrations : à fort grossissement, la moindre secousse brouille l\'image.'],
+  cable: ['Le câble haute tension', 'Il apporte la haute tension au canon. On ne le touche pas quand l\'appareil est allumé.'],
+  metalliseur: ['Le métalliseur', 'Sous la cloche, un plasma arrache des atomes d\'or qui se déposent sur l\'échantillon en une couche de quelques nanomètres. On manipule les plots avec des gants.'],
+  echantillon: ['Le plot porte-échantillon', 'Un petit plot en aluminium. L\'échantillon y est collé avec un adhésif conducteur au carbone.'],
+};
+const NOMS = { colonne: 'colonne', canon: 'canon', chambre: 'chambre', detecteur: 'détecteur', ecran: 'écrans' };
+let minuteInfo;
+function message(n, t) {
+  $('iNom').textContent = n; $('iTxt').textContent = t; $('info').classList.add('vu');
+  clearTimeout(minuteInfo); minuteInfo = setTimeout(() => $('info').classList.remove('vu'), 5000);
+}
+const montrer = id => { const [n, t] = PIECES[id] || ['', '']; message(n, t); };
+
+// ───────────── mission ─────────────
+const vues = new Set();
+let balY = 600, cleScan = '';
+const ETAPES = [
+  [() => 'Touche les parties du MEB : ' + Object.keys(NOMS).map(k => NOMS[k] + (vues.has(k) ? ' ✓' : '')).join(' · '),
+    () => Object.keys(NOMS).every(k => vues.has(k))],
+  ['Choisis un échantillon, puis métallise-le (couche d\'or).', () => etat.ech && etat.metal],
+  ['Ouvre la chambre, place l\'échantillon sur la platine, puis ferme la chambre.', () => etat.place && !etat.ouverte && etat.metal],
+  ['Fais le vide dans la chambre.', () => etat.vide >= 1],
+  ['Choisis la tension (5, 15 ou 30 kV), puis allume le faisceau.', () => etat.faisceau],
+  ['Ouvre l\'écran, monte à x1 000 ou plus et règle la mise au point jusqu\'à une image nette.',
+    () => etat.regarde && pret() && etat.gi >= 5 && flou() < 0.12 && balY >= 600 && cleScan === cleImage()],
+  ['Compare avec le microscope optique.', () => etat.compris],
+];
+let etape = 0, fini = false, compareVu = false;
+function majMission() {
+  while (etape < ETAPES.length && ETAPES[etape][1]()) {
+    etape++; parle('etape:' + etape);
+    if (navigator.vibrate) navigator.vibrate(40);
+  }
+  if (etape === 6 && !compareVu) { compareVu = true; setTimeout(montrerComparaison, 900); }
+  sale = true;
+  majBoutons(); majJauge();
+  if (etat.regarde) legende(); else majEcrans();
+  if (etape >= ETAPES.length && !fini) { fini = true; setTimeout(() => $('bravo').classList.add('vu'), 700); parle('termine'); }
+  const t = etape < ETAPES.length ? ETAPES[etape][0] : 'Mission réussie ! Explore librement.';
+  $('mNum').textContent = Math.min(etape + 1, ETAPES.length);
+  $('mTxt').textContent = typeof t === 'function' ? t() : t;
+  $('mBarre').style.width = (100 * etape / ETAPES.length) + '%';
+}
+$('bSalle').onclick = $('bSalle2').onclick = () => { location.href = 'salle.html'; };
+$('bRejouer').onclick = () => $('bravo').classList.remove('vu');
+
+// ───────────── commandes ─────────────
+const TXT_ECH = {
+  pollen: 'Des grains de pollen collés sur le plot. Le pollen ne conduit pas l\'électricité : il faudra le métalliser.',
+  sel: 'Quelques grains de sel de cuisine. Le sel sec conduit très mal l\'électricité : il faudra le métalliser.',
+  oeil: 'Une tête de mouche séchée. Dans le vide, l\'eau s\'évaporerait : un échantillon vivant doit d\'abord être séché. Il faudra aussi le métalliser.',
+};
+function choisir(e) {
+  if (etat.place && !etat.ouverte) return message('Chambre fermée', 'Ouvre d\'abord la chambre pour changer d\'échantillon.');
+  if (etat.metEnCours) return message('Patience', 'La métallisation n\'est pas finie.');
+  Object.assign(etat, { ech: e, met: 0, metal: false, place: false, faisceau: false });
+  baseCoul.setHex(ECH[e].coul); echMesh.visible = true;
+  message(ECH[e].nom, TXT_ECH[e]); majMission();
+}
+function metalliser() {
+  if (!etat.ech) return message('Pas d\'échantillon', 'Choisis d\'abord un échantillon.');
+  if (etat.place) return message('Échantillon dans le MEB', 'Retire-le d\'abord de la chambre.');
+  if (etat.metal || etat.metEnCours) return;
+  etat.metEnCours = true;
+  message('Métallisation', 'Sous la cloche, un plasma (lueur violette) arrache des atomes d\'or. Ils se déposent sur l\'échantillon en une couche de quelques nanomètres, qui conduit l\'électricité.');
+  majMission();
+}
+function placer() {
+  if (!etat.ech) return message('Pas d\'échantillon', 'Choisis d\'abord un échantillon.');
+  if (etat.metEnCours) return message('Patience', 'La métallisation n\'est pas finie.');
+  if (!etat.ouverte) return message('Chambre fermée', 'Ouvre d\'abord la porte de la chambre.');
+  etat.place = !etat.place;
+  if (etat.place && !etat.metal) message('Attention', 'Ton échantillon n\'est pas métallisé : les électrons vont s\'accumuler dessus et l\'image sera brouillée.');
+  majMission();
+}
+function ouvrir() {
+  if (etat.pompe) return message('Pompage en cours', 'Attends la fin du pompage.');
+  etat.ouverte = !etat.ouverte;
+  if (etat.ouverte) {
+    if (etat.vide > 0) message('Remise à l\'air', 'On laisse rentrer l\'air avant d\'ouvrir : le vide est perdu et le faisceau s\'éteint.');
+    etat.vide = 0; etat.faisceau = false;
+  }
+  majMission();
+}
+function faireVide() {
+  if (etat.ouverte) return message('Porte ouverte', 'Ferme la chambre avant de faire le vide.');
+  if (etat.vide >= 1 || etat.pompe) return;
+  etat.pompe = true;
+  message('Pompage', 'Les pompes retirent l\'air de la chambre et de la colonne. En vrai, cela prend quelques minutes ; ici, c\'est accéléré.');
+  majMission();
+}
+function faisceau() {
+  if (etat.vide < 1) return message('Impossible', 'Fais d\'abord le vide : dans l\'air, les électrons seraient déviés et arrêtés par les molécules de gaz.');
+  if (!etat.place) return message('Chambre vide', 'Place d\'abord un échantillon sur la platine.');
+  etat.faisceau = !etat.faisceau;
+  if (etat.faisceau) message('Faisceau allumé', `Les électrons sont accélérés à ${etat.kv} kV. Ouvre l'écran pour voir l'image.`);
+  majMission();
+}
+const TXT_KV = {
+  5: 'Basse tension : les électrons pénètrent peu, l\'image montre bien la surface, mais elle est plus bruitée.',
+  15: 'Tension moyenne : un bon compromis pour la plupart des échantillons.',
+  30: 'Haute tension, environ le maximum d\'un MEB : signal fort et image fine, mais les électrons pénètrent plus profond.',
+};
+function setKV(k) { etat.kv = k; message(`Tension : ${k} kV`, TXT_KV[k]); majMission(); }
+function setGross(i) { etat.gi = Math.max(0, Math.min(11, i)); majMission(); }
+function setReg(nom, v) { etat[nom] = v / 1000; $(nom).value = v; majMission(); }
+function majBoutons() {
+  for (const e of Object.keys(ECH)) $('e_' + e).classList.toggle('actif', etat.ech === e);
+  $('bMet').textContent = etat.metEnCours ? 'Dorure…' : etat.metal ? 'Métallisé' : 'Métalliser';
+  $('bMet').classList.toggle('actif', etat.metal);
+  $('bPorte').textContent = etat.ouverte ? 'Fermer' : 'Ouvrir';
+  $('bPlacer').textContent = etat.place ? 'Retirer' : 'Placer';
+  $('bPlacer').classList.toggle('actif', etat.place);
+  $('bVide').textContent = etat.pompe ? 'Pompage…' : etat.vide >= 1 ? 'Vide OK' : 'Vide';
+  $('bVide').classList.toggle('actif', etat.vide >= 1);
+  $('bFx').classList.toggle('off', etat.vide < 1);
+  $('bFx').classList.toggle('actif', etat.faisceau);
+  for (const k of [5, 15, 30]) { $('k' + k).classList.toggle('actif', etat.kv === k); $('q' + k).classList.toggle('actif', etat.kv === k); }
+  $('gross').value = etat.gi; $('gVal').textContent = 'x' + fr(MAGS[etat.gi]);
+  molettes[0].rotation.y = -[5, 15, 30].indexOf(etat.kv) * 1.2;
+  molettes[1].rotation.y = -etat.gi * 0.42;
+  molettes[2].rotation.y = -mise() * 7;
+  ledCol.emissiveIntensity = etat.faisceau ? 3.2 : 1.2;
+}
+const sup = n => String(n).replace(/[-0-9]/g, c => '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]);
+function pression() {
+  const ex = 5 - 8 * etat.vide, e = Math.floor(ex + 1e-9), m = Math.pow(10, ex - e);
+  return `${m.toFixed(1).replace('.', ',')} × 10${sup(e)} Pa`;
+}
+function majJauge() {
+  $('jauge').classList.toggle('vu', (etat.pompe || etat.vide > 0) && !etat.regarde);
+  $('jNiv').style.height = (100 * (1 - etat.vide)) + '%';
+  $('jVal').textContent = pression();
+  $('jEtat').textContent = etat.vide >= 1 ? 'vide fait' : etat.pompe ? 'pompage…' : 'air';
+}
+for (const e of Object.keys(ECH)) $('e_' + e).onclick = () => choisir(e);
+$('bMet').onclick = metalliser; $('bPlacer').onclick = placer; $('bPorte').onclick = ouvrir;
+$('bVide').onclick = faireVide; $('bFx').onclick = faisceau;
+for (const k of [5, 15, 30]) { $('k' + k).onclick = () => setKV(k); $('q' + k).onclick = () => setKV(k); }
+$('gross').oninput = e => setGross(+e.target.value);
+for (const n of ['map', 'fin']) $(n).oninput = e => setReg(n, +e.target.value);
+$('bVoir').onclick = () => { etat.regarde = true; $('info').classList.remove('vu'); $('ecran').classList.add('vu'); majMission(); };
+$('bFermer').onclick = () => { etat.regarde = false; sale = true; $('ecran').classList.remove('vu'); majMission(); };
+
+// toucher une pièce dans la 3D
+const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+let depart = null;
+// Toucher court détecté avec les événements tactiles : OrbitControls ne les bloque pas.
+const surTape = (() => {
+  const rappels = []; let dernierTouch = 0;
+  const debut = (x, y) => { depart = [x, y, performance.now()]; };
+  const fin = (x, y) => {
+    if (depart && Math.hypot(x - depart[0], y - depart[1]) < 16 && performance.now() - depart[2] < 650)
+      rappels.forEach(f => f({ clientX: x, clientY: y }));
+    depart = null;
+  };
+  canvas.addEventListener('touchstart', e => { if (e.touches.length === 1) debut(e.touches[0].clientX, e.touches[0].clientY); else depart = null; }, { passive: true });
+  canvas.addEventListener('touchmove', e => { if (e.touches.length > 1) depart = null; }, { passive: true });
+  canvas.addEventListener('touchend', e => { dernierTouch = performance.now(); const t = e.changedTouches[0]; if (t) fin(t.clientX, t.clientY); }, { passive: true });
+  canvas.addEventListener('mousedown', e => { if (performance.now() - dernierTouch > 900) debut(e.clientX, e.clientY); });
+  canvas.addEventListener('mouseup', e => { if (performance.now() - dernierTouch > 900) fin(e.clientX, e.clientY); });
+  return f => rappels.push(f);
+})();
+surTape(e => {
+  pt.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(pt, camera);
+  const h = ray.intersectObjects(pieces, false).find(h => h.object.visible);
+  if (!h) return;
+  const id = h.object.userData.piece; vues.add(id); montrer(id);
+  if (id === 'mKV') setKV([5, 15, 30][([5, 15, 30].indexOf(etat.kv) + 1) % 3]);
+  else if (id === 'mGross') setGross((etat.gi + 1) % 12);
+  else if (id === 'mMap') setReg('map', (Math.round(etat.map * 1000) + 50) % 1000);
+  else if (id === 'metalliseur' && etat.ech && !etat.metal && !etat.place) metalliser();
+  majMission();
+});
+
+// ───────────── l'image du MEB (simulée, en niveaux de gris) ─────────────
+const IW = 800, IH = 600;
+const gris = v => { const n = Math.max(0, Math.min(255, Math.round(v * 255))); return `rgb(${n},${n},${n})`; };
+const rond = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
+// petits trous ou petites bosses, dessinés à l'échelle qui se voit au grossissement choisi
+function texture(g, s, dens, mode) {
+  const x0 = -IW / 2 / s, x1 = IW / 2 / s, y0 = -IH / 2 / s, y1 = IH / 2 / s;
+  for (let o = 0; o < 9; o++) {
+    const cell = 250 / Math.pow(5, o), px = cell * s;
+    if (px < 12 || px > 90) continue;
+    for (let i = Math.floor(x0 / cell) - 1; i <= Math.ceil(x1 / cell); i++)
+      for (let j = Math.floor(y0 / cell) - 1; j <= Math.ceil(y1 / cell); j++) {
+        if (hache(i, j, o) > dens) continue;
+        const x = IW / 2 + (i + hache(j, i, o + 9)) * px, y = IH / 2 + (j + hache(i + 7, j, o)) * px;
+        const r = px * (0.1 + 0.16 * hache(i, j, o + 20));
+        if (mode === 'trou') { g.fillStyle = 'rgba(235,235,235,0.5)'; rond(g, x + r * 0.25, y + r * 0.3, r * 1.15); g.fillStyle = 'rgba(25,25,25,0.75)'; rond(g, x, y, r); }
+        else { g.fillStyle = 'rgba(0,0,0,0.35)'; rond(g, x + r * 0.3, y + r * 0.35, r * 1.05); g.fillStyle = 'rgba(225,225,225,0.45)'; rond(g, x, y, r); }
+      }
+  }
+}
+function fond(g, s) {            // adhésif carbone : sombre et granuleux
+  g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, IW, IH);
+  g.globalAlpha = 0.45; texture(g, s, 0.35, 'bosse'); g.globalAlpha = 1;
+}
+// pollen
+const EPINES = (() => { const L = [], n = 130; for (let k = 0; k < n; k++) { const z = 1 - 2 * (k + 0.5) / n, r = Math.sqrt(1 - z * z), a = k * 2.39996;
+  L.push([r * Math.cos(a), r * Math.sin(a), z]); } return L; })();
+const POLLENS = (() => { const r = alea(11), L = [{ x: 0, y: 0, r: 16 }, { x: -44, y: 30, r: 15 }, { x: 47, y: -27, r: 17 }, { x: 18, y: 50, r: 14 }];
+  for (let n = 0; n < 70; n++) L.push({ x: (r() - 0.5) * 5200, y: (r() - 0.5) * 3900, r: 13 + r() * 5 }); return L; })();
+function grainPollen(g, X, Y, R, rot, s) {
+  if (R < 2) { g.fillStyle = '#d0d0d0'; rond(g, X, Y, Math.max(0.9, R)); return; }
+  g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.ellipse(X + R * 0.22, Y + R * 0.28, R * 1.12, R * 1.08, 0, 0, 6.2832); g.fill();
+  const c = Math.cos(rot), sn = Math.sin(rot), w = R * 0.085;
+  const ep = R > 5 ? EPINES.map(([x, y, z]) => [x * c - y * sn, x * sn + y * c, z]).filter(e => e[2] > -0.3).sort((a, b) => a[2] - b[2]) : [];
+  const epine = ([x, y, z]) => {
+    const bx = X + x * R, by = Y + y * R, tx = X + x * R * 1.32, ty = Y + y * R * 1.32, L = Math.hypot(tx - bx, ty - by);
+    const nx = L > 0.01 ? -(ty - by) / L : 1, ny = L > 0.01 ? (tx - bx) / L : 0;
+    const base = 0.5 + 0.38 * (1 - Math.abs(z));
+    if (w > 6) {          // épine vue de près : cône éclairé, plus clair vers la pointe
+      const gr = g.createRadialGradient(tx, ty, 0, bx, by, w * 1.5);
+      gr.addColorStop(0, '#f4f4f4'); gr.addColorStop(0.45, gris(base + 0.16)); gr.addColorStop(1, gris(base)); g.fillStyle = gr;
+    } else g.fillStyle = gris(base);
+    g.beginPath(); g.ellipse(bx, by, Math.max(w * 1.3 * Math.abs(z), w * 0.5), w * 1.3, Math.atan2(y, x), 0, 6.2832); g.fill();
+    g.beginPath(); g.moveTo(bx + nx * w, by + ny * w); g.lineTo(tx, ty); g.lineTo(bx - nx * w, by - ny * w); g.closePath(); g.fill();
+    if (w <= 6) { g.fillStyle = '#f0f0f0'; rond(g, tx, ty, Math.max(0.6, w * 0.32)); }
+  };
+  for (const e of ep) if (e[2] <= 0.12) epine(e);
+  const gr = g.createRadialGradient(X - R * 0.2, Y - R * 0.25, R * 0.05, X, Y, R);
+  gr.addColorStop(0, '#a4a4a4'); gr.addColorStop(0.72, '#8c8c8c'); gr.addColorStop(0.94, '#cdcdcd'); gr.addColorStop(1, '#ececec');
+  g.fillStyle = gr; rond(g, X, Y, R);
+  if (R > 60) { g.save(); g.beginPath(); g.arc(X, Y, R, 0, 6.2832); g.clip(); texture(g, s, 0.4, 'trou'); g.restore(); }
+  for (const e of ep) if (e[2] > 0.12) epine(e);
+}
+function dessinePollen(g, s) {
+  fond(g, s);
+  for (const p of POLLENS) {
+    const X = IW / 2 + p.x * s, Y = IH / 2 + p.y * s, R = p.r * s;
+    if (X + R * 1.5 < 0 || X - R * 1.5 > IW || Y + R * 1.5 < 0 || Y - R * 1.5 > IH) continue;
+    grainPollen(g, X, Y, R, p.x * 0.01, s);
+  }
+}
+// sel
+const SELS = (() => { const r = alea(5), L = [{ x: 60, y: 40, a: 320, rot: 0.08 }];
+  for (let n = 0; n < 40 && L.length < 26; n++) { const x = (r() - 0.5) * 5400, y = (r() - 0.5) * 4000;
+    if (Math.abs(x) < 700 && Math.abs(y) < 600) continue; L.push({ x, y, a: 120 + r() * 380, rot: (r() - 0.5) * 0.6 }); }
+  return L; })();
+function cube(g, X, Y, A, rot, s) {
+  if (A < 2) { g.fillStyle = '#bbb'; g.fillRect(X - 1, Y - 1, 2, 2); return; }
+  const c = Math.cos(rot), sn = Math.sin(rot), h = A / 2;
+  const P = (u, v) => [X + u * c - v * sn, Y + u * sn + v * c];
+  const ox = A * 0.34 * c + A * 0.3 * sn, oy = A * 0.34 * sn - A * 0.3 * c, D = p => [p[0] + ox, p[1] + oy];
+  const poly = (pts, f) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); g.closePath(); if (f) { g.fillStyle = f; g.fill(); } };
+  const TL = P(-h, -h), TR = P(h, -h), BR = P(h, h), BL = P(-h, h);
+  poly([BL, TL, D(TL), D(TR), D(BR), BR].map(p => [p[0] + A * 0.16, p[1] + A * 0.14]), 'rgba(0,0,0,0.5)');   // ombre
+  poly([TL, TR, D(TR), D(TL)], '#bdbdbd');
+  poly([TR, BR, D(BR), D(TR)], '#6f6f6f');
+  poly([TL, TR, BR, BL], '#989898');
+  if (A > 40) {                     // marches de croissance, en carrés emboîtés
+    g.strokeStyle = 'rgba(232,232,232,0.4)'; g.lineWidth = Math.max(0.8, A * 0.003);
+    for (let k = 1; k <= 9; k++) { const f = h * (1 - k / 10.5); poly([P(-f, -f), P(f, -f), P(f, f), P(-f, f)]); g.stroke(); }
+    const f = h * 0.06; poly([P(-f, -f), P(f, -f), P(f, f), P(-f, f)], '#4d4d4d');
+  }
+  if (A > 500) { g.save(); poly([TL, TR, BR, BL]); g.clip(); texture(g, s, 0.3, 'bosse'); g.restore(); }
+  g.strokeStyle = '#f0f0f0'; g.lineWidth = Math.max(1, A * 0.01); g.lineJoin = 'round';     // arêtes brillantes (effet de bord)
+  poly([BL, TL, D(TL), D(TR), D(BR), BR]); g.stroke();
+  g.beginPath(); g.moveTo(...TL); g.lineTo(...TR); g.lineTo(...BR); g.moveTo(...TR); g.lineTo(...D(TR)); g.stroke();
+}
+function dessineSel(g, s) {
+  fond(g, s);
+  for (const k of SELS) { const A = k.a * s, X = IW / 2 + k.x * s, Y = IH / 2 + k.y * s;
+    if (X + A * 1.4 < 0 || X - A * 1.4 > IW || Y + A * 1.4 < 0 || Y - A * 1.4 > IH) continue; cube(g, X, Y, A, k.rot, s); }
+}
+// œil de mouche
+const OEIL = 420, OMM = 24, TMAX = 1.2;     // rayon de l'œil et taille d'une ommatidie, en µm (valeurs simulées)
+const POILS_TETE = (() => { const r = alea(21), L = [];
+  while (L.length < 46) { const a = r() * 6.283, d = r(), x = 560 + Math.cos(a) * 980 * d, y = 60 + Math.sin(a) * 860 * d;
+    if (Math.hypot(x, y) < 470) continue; L.push([x, y, Math.atan2(y - 60, x - 560) + (r() - 0.5) * 0.9, 140 + r() * 220]); }
+  return L; })();
+function dessineMouche(g, s) {
+  fond(g, s);
+  const X0 = IW / 2, Y0 = IH / 2, hx = X0 + 560 * s, hy = Y0 + 60 * s, rx = 980 * s, ry = 860 * s;
+  g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.ellipse(hx + rx * 0.08, hy + ry * 0.1, rx, ry, 0, 0, 6.2832); g.fill();
+  const gt = g.createRadialGradient(hx - rx * 0.2, hy - ry * 0.2, rx * 0.1, hx, hy, Math.max(rx, ry));
+  gt.addColorStop(0, '#6a6a6a'); gt.addColorStop(0.8, '#5c5c5c'); gt.addColorStop(0.97, '#b0b0b0'); gt.addColorStop(1, '#d0d0d0');
+  g.fillStyle = gt; g.beginPath(); g.ellipse(hx, hy, rx, ry, 0, 0, 6.2832); g.fill();
+  if (s > 0.3) { g.save(); g.beginPath(); g.ellipse(hx, hy, rx, ry, 0, 0, 6.2832); g.clip(); texture(g, s, 0.45, 'bosse'); g.restore(); }
+  g.lineCap = 'round';
+  for (const [x, y, a, L] of POILS_TETE) {             // grandes soies de la tête
+    const bx = X0 + x * s, by = Y0 + y * s, tx = bx + Math.cos(a) * L * s, ty = by + Math.sin(a) * L * s;
+    if (Math.max(bx, tx) < -5 || Math.min(bx, tx) > IW + 5 || Math.max(by, ty) < -5 || Math.min(by, ty) > IH + 5) continue;
+    for (const [col, dx, lw] of [['rgba(0,0,0,0.5)', 0.4, 6], ['#d8d8d8', 0, 5]]) {
+      g.strokeStyle = col; g.lineWidth = Math.max(0.8, lw * s); g.beginPath(); g.moveTo(bx + dx * lw * s, by + dx * lw * s);
+      g.quadraticCurveTo(bx + (tx - bx) * 0.5 - (ty - by) * 0.12, by + (ty - by) * 0.5 + (tx - bx) * 0.12, tx + dx * lw * s, ty + dx * lw * s); g.stroke();
+    }
+  }
+  const Rv = OEIL * Math.sin(TMAX) * s;
+  g.fillStyle = '#2c2c2c'; rond(g, X0, Y0, Rv + OMM * 0.6 * s);
+  const proj = (u, v) => { const d = Math.hypot(u, v); if (d < 1e-9) return [X0, Y0, 1];
+    const t = d / OEIL, rr = OEIL * Math.sin(t) * s; return [X0 + u / d * rr, Y0 + v / d * rr, Math.cos(t)]; };
+  const N = Math.ceil(OEIL * TMAX / OMM) + 1, k = OMM * 0.577 * 0.93, px = OMM * s, poils = [];
+  for (let r = -N; r <= N; r++) for (let q = Math.floor(-N - r / 2); q <= Math.ceil(N - r / 2); q++) {
+    const u = OMM * (q + r / 2), v = OMM * r * 0.866;
+    if (Math.hypot(u, v) > OEIL * TMAX) continue;
+    const [x, y, cz] = proj(u, v);
+    if (x < -px || x > IW + px || y < -px || y > IH + px) continue;
+    const lum = 0.36 + 0.42 * Math.pow(1 - cz, 1.3);
+    g.beginPath();
+    for (let a = 0; a < 6; a++) { const an = Math.PI / 6 + a * Math.PI / 3, [vx, vy] = proj(u + Math.cos(an) * k, v + Math.sin(an) * k);
+      if (a) g.lineTo(vx, vy); else g.moveTo(vx, vy); }
+    g.closePath();
+    if (px > 40) { const gr = g.createRadialGradient(x - px * 0.15, y - px * 0.18, 0, x, y, px * 0.6);
+      gr.addColorStop(0, gris(lum + 0.2)); gr.addColorStop(0.8, gris(lum)); gr.addColorStop(1, gris(lum + 0.25)); g.fillStyle = gr; }
+    else g.fillStyle = gris(lum);
+    g.fill();
+    if (px > 6 && px <= 40) { g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.ellipse(x - px * 0.14, y - px * 0.16, px * 0.2 * cz + 0.5, px * 0.14, 0, 0, 6.2832); g.fill(); }
+    if (hache(q, r, 3) < 0.045) poils.push([u + k, v, hache(q, r, 4)]);
+  }
+  if (px > 300) { g.save(); g.beginPath(); g.arc(X0, Y0, Rv, 0, 6.2832); g.clip(); texture(g, s, 0.5, 'bosse'); g.restore(); }
+  for (const [u, v, h] of poils) {                   // petits poils entre les ommatidies
+    const [bx, by] = proj(u, v), a = Math.atan2(v, u) + (h - 0.5) * 1.4, L = 32 * s;
+    if (bx < -L || bx > IW + L || by < -L || by > IH + L) continue;
+    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = Math.max(0.7, 1.6 * s);
+    g.beginPath(); g.moveTo(bx + 1, by + 1); g.lineTo(bx + Math.cos(a) * L + 1, by + Math.sin(a) * L + 1); g.stroke();
+    g.strokeStyle = '#e8e8e8'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a) * L, by + Math.sin(a) * L); g.stroke();
+  }
+}
+const bruitC = (() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d'), d = g.createImageData(400, 300);
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return c; })();
+function effetCharge(g) {            // échantillon non métallisé : les électrons s'accumulent, l'image est brouillée
+  const r = alea(99); g.globalCompositeOperation = 'lighter';
+  const gr = g.createRadialGradient(IW / 2, IH / 2, 20, IW / 2, IH / 2, IW * 0.45);
+  gr.addColorStop(0, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, IW, IH);
+  for (let n = 0; n < 16; n++) { g.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.4})`; const x = r() * IW * 0.6; g.fillRect(x, r() * IH, IW - x * r(), 2 + r() * 9); }
+  g.globalCompositeOperation = 'source-over';
+}
+const caches = new Map();
+function imageMEB(ech, gi, kv, met) {      // l'image nette est dessinée une seule fois par réglage
+  const cle = [ech, gi, kv, met].join();
+  if (caches.has(cle)) return caches.get(cle);
+  const o = document.createElement('canvas'); o.width = IW; o.height = IH;
+  const g = o.getContext('2d'), s = IW / champ(gi);
+  ({ pollen: dessinePollen, sel: dessineSel, oeil: dessineMouche })[ech](g, s);
+  g.globalCompositeOperation = 'overlay'; g.globalAlpha = { 5: 0.38, 15: 0.24, 30: 0.16 }[kv];
+  g.drawImage(bruitC, 0, 0, IW, IH); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  if (!met) effetCharge(g);
+  if (caches.size > 5) caches.delete(caches.keys().next().value);
+  caches.set(cle, o); return o;
+}
+
+// ───────────── balayage ligne par ligne sur l'écran ─────────────
+const vue = $('vue'), vg = vue.getContext('2d');
+vg.fillStyle = '#000'; vg.fillRect(0, 0, IW, IH);
+let source = null;
+function cleImage() { return pret() ? [etat.ech, etat.gi, etat.kv, etat.metal].join() : 'noir'; }
+function balayage(dt) {
+  const k = cleImage();
+  if (k !== cleScan) { cleScan = k; balY = 0; source = k === 'noir' ? null : imageMEB(etat.ech, etat.gi, etat.kv, etat.metal); legende(); }
+  if (balY >= IH) return;
+  const y1 = Math.min(IH, balY + Math.max(1, Math.ceil(IH * dt / 1.4)));
+  if (source) vg.drawImage(source, 0, balY, IW, y1 - balY, 0, balY, IW, y1 - balY);
+  else { vg.fillStyle = '#000'; vg.fillRect(0, balY, IW, y1 - balY); }
+  balY = y1;
+  if (balY < IH && source) { vg.fillStyle = 'rgba(255,255,255,0.85)'; vg.fillRect(0, balY, IW, 2); }
+  if (balY >= IH) majMission();
+}
+const unite = um => um >= 1000 ? fr(um / 1000) + ' mm' : um < 1 ? fr(Math.round(um * 1000)) + ' nm' : fr(um) + ' µm';
+function echelle(W) { const p = Math.pow(10, Math.floor(Math.log10(0.3 * W))); for (const m of [5, 2, 1]) if (m * p <= 0.3 * W) return m * p; return p; }
+const TEXTES = {
+  pollen: ['Des grains de pollen éparpillés sur le support : à ce grossissement, ce ne sont que des points.',
+    'Un grain de pollen couvert d\'épines. Il mesure environ 30 µm : il en faudrait plus de 30 côte à côte pour faire 1 mm.',
+    'Les épines et la surface du grain, percée de petits trous.',
+    'Un minuscule morceau de la surface du grain.'],
+  sel: ['Des grains de sel de cuisine : presque tous ont une forme de cube.',
+    'Un cristal de sel cubique. Le sel (chlorure de sodium) range ses atomes en cubes, alors le cristal entier pousse en cube.',
+    'Des marches sur la face du cristal : il a grandi couche après couche.',
+    'La surface d\'une face du cristal, de très près.'],
+  oeil: ['La tête d\'une mouche. Le gros dôme au centre est un œil composé.',
+    'L\'œil est fait de milliers de petites lentilles hexagonales : les ommatidies.',
+    'Quelques ommatidies et un petit poil entre elles. Chaque ommatidie capte la lumière d\'une petite partie de l\'espace.',
+    'La surface d\'une seule lentille, de très près.'],
+};
+function legende() {
+  const f = flou(), W = champ(etat.gi), L = echelle(W);
+  vue.style.filter = pret() ? `blur(${(f * 10).toFixed(1)}px)` : 'none';      // flou fait par la carte graphique
+  $('dBar').style.width = (100 * L / W) + '%'; $('dEch').textContent = unite(L);
+  $('dData').textContent = `HV ${etat.kv} kV · x${fr(MAGS[etat.gi])} · largeur ${unite(W)} · BARRO MEB-1`;
+  const e = etat.ech, d = e ? mise() - ECH[e].net : 0, niv = etat.gi <= 2 ? 0 : etat.gi <= 5 ? 1 : etat.gi <= 8 ? 2 : 3;
+  $('oLeg').textContent = !e ? 'Aucun échantillon : choisis-en un sur l\'écran principal.'
+    : !etat.place || etat.ouverte ? 'Place l\'échantillon dans la chambre et ferme la porte.'
+    : etat.vide < 1 ? (etat.pompe ? 'Pompage en cours… Le faisceau attend que le vide soit fait.' : 'Pas de vide : l\'air arrêterait les électrons. Lance le vide.')
+    : !etat.faisceau ? 'Le faisceau est éteint : allume-le avec le bouton Faisceau.'
+    : balY < IH ? 'Balayage : le faisceau parcourt l\'échantillon ligne par ligne…'
+    : !etat.metal ? 'Des traînées blanches brouillent l\'image : l\'échantillon n\'est pas métallisé, les électrons s\'accumulent dessus (effet de charge).'
+    : f > 0.35 ? (d < 0 ? 'Image floue : augmente la mise au point.' : 'Image floue : diminue la mise au point.')
+    : f > 0.12 ? 'Presque ! Affine avec le réglage fin.'
+    : 'Net ! ' + TEXTES[e][niv] + (niv === 3 ? ` L'image ne fait que ${unite(W)} de large.` : '');
+}
+
+// ───────────── écrans 3D ─────────────
+let cle1 = '';
+function majEcrans() {
+  const k = cleImage() + '|' + (pret() ? flou().toFixed(2) : etat.pompe);
+  if (k !== cle1) {
+    cle1 = k;
+    e1.fillStyle = '#000'; e1.fillRect(0, 0, 384, 288);
+    if (pret()) { e1.filter = `blur(${(flou() * 4).toFixed(1)}px)`; e1.drawImage(imageMEB(etat.ech, etat.gi, etat.kv, etat.metal), 0, 0, 384, 260); e1.filter = 'none'; }
+    else { e1.fillStyle = '#6b6b6b'; e1.font = '700 20px system-ui,sans-serif'; e1.textAlign = 'center'; e1.fillText(etat.pompe ? 'POMPAGE…' : 'FAISCEAU ÉTEINT', 192, 140); }
+    e1.textAlign = 'left'; e1.fillStyle = '#111'; e1.fillRect(0, 260, 384, 28);
+    e1.fillStyle = '#ddd'; e1.font = '14px monospace'; e1.fillText(`HV ${etat.kv} kV   x${fr(MAGS[etat.gi])}   BARRO MEB-1`, 8, 279);
+    e1.fillStyle = 'rgba(0,0,0,0.65)'; e1.fillRect(6, 6, 134, 24);
+    e1.fillStyle = '#F2B544'; e1.font = '800 13px system-ui,sans-serif'; e1.fillText('IMAGE SIMULÉE', 14, 23);
+    tex1.needsUpdate = true;
+  }
+  e2.fillStyle = '#0c151d'; e2.fillRect(0, 0, 384, 288);
+  e2.fillStyle = '#2f7bff'; e2.fillRect(0, 0, 384, 36);
+  e2.fillStyle = '#fff'; e2.font = '800 17px system-ui,sans-serif'; e2.textAlign = 'left'; e2.fillText('BARRO MEB-1 · Contrôle', 12, 24);
+  const lignes = [
+    ['Échantillon', etat.ech ? ECH[etat.ech].court + (etat.metal ? ' (doré)' : '') : '—'],
+    ['Chambre', etat.ouverte ? 'ouverte' : 'fermée'],
+    ['Pression', pression()],
+    ['Tension', etat.kv + ' kV'],
+    ['Faisceau', etat.faisceau ? 'MARCHE' : 'ARRÊT'],
+    ['Grossissement', 'x' + fr(MAGS[etat.gi])],
+  ];
+  lignes.forEach(([a, b], i) => {
+    const y = 66 + i * 34; e2.fillStyle = '#8fa3b3'; e2.font = '600 16px system-ui,sans-serif'; e2.fillText(a, 14, y);
+    e2.fillStyle = a === 'Faisceau' ? (etat.faisceau ? '#5dff9d' : '#ff8a7a') : '#fff'; e2.font = '700 17px system-ui,sans-serif'; e2.fillText(b, 170, y);
+  });
+  e2.fillStyle = '#1d2a35'; e2.fillRect(14, 270, 356, 8); e2.fillStyle = '#2f7bff'; e2.fillRect(14, 270, 356 * etat.vide, 8);
+  tex2.needsUpdate = true; sale = true;
+}
+
+// ───────────── comparaison avec le microscope optique ─────────────
+const lambda = kv => { const V = kv * 1000; return 1.22639 / Math.sqrt(V * (1 + 0.97845e-6 * V)); };   // nm, avec la correction relativiste
+function montrerComparaison() {
+  const l = lambda(etat.kv), ratio = Math.round(550 / l / 1000) * 1000;
+  $('cLambda').textContent = `environ ${l.toFixed(4).replace('.', ',')} nm à ${etat.kv} kV`;
+  $('cNote').textContent = `À ${etat.kv} kV, la longueur d'onde des électrons est environ ${fr(ratio)} fois plus courte que celle de la lumière verte (550 nm). En pratique, la finesse du MEB dépend aussi de la taille du point du faisceau.`;
+  $('compare').classList.add('vu');
+}
+for (const b of document.querySelectorAll('.rep')) b.onclick = () => {
+  const ok = b.dataset.r === '1';
+  b.classList.add(ok ? 'vrai' : 'faux');
+  $('cRep').textContent = ok ? 'Exact ! Plus la longueur d\'onde est courte, plus on peut distinguer de petits détails.'
+    : b.dataset.r === '0' ? 'Non : agrandir une image ne montre pas de nouveaux détails. Essaie encore.'
+    : 'Non : l\'or sert seulement à conduire l\'électricité. Essaie encore.';
+  if (ok) setTimeout(() => { $('compare').classList.remove('vu'); etat.compris = true; majMission(); }, 1400);
+};
+
+// ───────────── animation ─────────────
+const horloge = new THREE.Clock(), cible = new THREE.Vector3();
+let premier = true, ouv = 0, tEcran = 0, temps = 0;
+ctrl.addEventListener('change', () => { sale = true; });
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dt = Math.min(horloge.getDelta(), 0.05); temps += dt;
+  let bouge = false;
+  if (etat.pompe) {                                   // le vide se fait en quelques secondes (accéléré)
+    etat.vide = Math.min(1, etat.vide + dt / 4); bouge = true; majJauge();
+    if ((tEcran += dt) > 0.15) { tEcran = 0; majEcrans(); }
+    if (etat.vide >= 1) { etat.pompe = false; message('Vide fait', `Pression ≈ ${pression()}. Le faisceau peut maintenant être allumé.`); majMission(); }
+  }
+  if (etat.metEnCours) {                              // la couche d'or se dépose
+    etat.met = Math.min(1, etat.met + dt / 3); bouge = true;
+    if (etat.met >= 1) { etat.metEnCours = false; etat.metal = true; message('Métallisation terminée', 'L\'échantillon est couvert d\'une fine couche d\'or : il conduit maintenant l\'électricité.'); majMission(); }
+  }
+  if (etat.regarde && !premier) { balayage(dt); return; }   // pendant l'observation, la 3D se repose
+  ctrl.update();
+  const c = etat.ouverte ? 1 : 0;
+  if (Math.abs(ouv - c) > 1e-3) { ouv += (c - ouv) * Math.min(1, dt * 6); bouge = true; } else ouv = c;
+  porte.position.z = 4.5 + ouv * 6.5;
+  if (etat.place) repere.getWorldPosition(cible); else cible.copy(etat.metEnCours || etat.metal ? POS_MET : POS_SUPPORT);
+  if (plot.position.distanceToSquared(cible) > 1e-5) { plot.position.lerp(cible, Math.min(1, dt * 5)); bouge = true; }
+  echMat.color.copy(baseCoul).lerp(OR, etat.met); echMat.metalness = etat.met; echMat.roughness = 0.8 - 0.55 * etat.met;
+  plasma.material.opacity = etat.metEnCours ? 0.22 + 0.08 * Math.sin(temps * 18) : 0;
+  if (sale || bouge || premier) { rendu.render(scene, camera); sale = false; }
+  if (premier) { premier = false; $('charge').remove(); parle('pret'); }
+}
+addEventListener('resize', () => { sale = true; cadrer(); rendu.setSize(innerWidth, innerHeight); });
+majMission(); boucle();
+</script>
+<script>
+  setTimeout(() => { const c = document.getElementById('charge');
+    if (c) c.textContent = 'Le laboratoire a besoin d\'Internet la première fois. Vérifie ta connexion.'; }, 15000);
+</script>
+</body>
+</html>
