@@ -914,9 +914,22 @@ function nuage(x, z, coul) {
 // toucher un objet dans la 3D
 const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
 let depart = null;
-canvas.addEventListener('pointerdown', e => depart = [e.clientX, e.clientY, performance.now()]);
-canvas.addEventListener('pointerup', e => {
-  if (!depart || Math.hypot(e.clientX - depart[0], e.clientY - depart[1]) > 8 || performance.now() - depart[2] > 450) return;
+const surTape = (() => {
+  const rappels = []; let dernierTouch = 0;
+  const debut = (x, y) => { depart = [x, y, performance.now()]; };
+  const fin = (x, y) => {
+    if (depart && Math.hypot(x - depart[0], y - depart[1]) < 16 && performance.now() - depart[2] < 650)
+      rappels.forEach(f => f({ clientX: x, clientY: y }));
+    depart = null;
+  };
+  canvas.addEventListener('touchstart', e => { if (e.touches.length === 1) debut(e.touches[0].clientX, e.touches[0].clientY); else depart = null; }, { passive: true });
+  canvas.addEventListener('touchmove', e => { if (e.touches.length > 1) depart = null; }, { passive: true });
+  canvas.addEventListener('touchend', e => { dernierTouch = performance.now(); const t = e.changedTouches[0]; if (t) fin(t.clientX, t.clientY); }, { passive: true });
+  canvas.addEventListener('mousedown', e => { if (performance.now() - dernierTouch > 900) debut(e.clientX, e.clientY); });
+  canvas.addEventListener('mouseup', e => { if (performance.now() - dernierTouch > 900) fin(e.clientX, e.clientY); });
+  return f => rappels.push(f);
+})();
+surTape(e => {
   pt.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   camera.updateMatrixWorld(); ray.setFromCamera(pt, camera);
   const h = ray.intersectObjects(cibles, false)[0];
