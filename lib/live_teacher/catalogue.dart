@@ -56,10 +56,12 @@ class Experience {
 const experiencesLabo = <Experience>[
   Experience('salle', 'Entrer dans le laboratoire', 'La salle en 3D : biologie, chimie, physique et sécurité', 'assets/labo/salle.html',
       Icons.meeting_room_rounded),
-  Experience('microscope', 'Le microscope', 'Découvre ses pièces et observe les cellules de l\'oignon', 'assets/labo/microscope.html',
+  Experience('microscope', 'Le microscope', 'Cellules, mitose et formation de l\'embryon', 'assets/labo/microscope.html',
       Icons.biotech_rounded),
   Experience('meb', 'Microscope électronique', 'Pollen, sel, œil de mouche : voir l\'invisible', 'assets/labo/meb.html',
       Icons.blur_on_rounded),
-  Experience('chimie', 'Poste de chimie', 'Acides, bases, pH et indicateurs, avec le bissap', 'assets/labo/chimie.html',
+  Experience('germination', 'Germination', 'Eau, chaleur, lumière : fais germer des graines jour après jour', 'assets/labo/germination.html',
+      Icons.grass_rounded),
+  Experience('chimie', 'Poste de chimie', 'Mélanges, réactions guidées et plaque chauffante', 'assets/labo/chimie.html',
       Icons.science_rounded),
 ];

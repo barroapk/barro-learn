@@ -5,44 +5,80 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>BARRO Labo — Le microscope</title>
 <style>
-  :root { --vert:#0E3B2E; --vert2:#185C47; --or:#F2B544; --doux:#CFE8DD; }
+  :root { --vert:#0E3B2E; --vert2:#185C47; --or:#F2B544; --doux:#CFE8DD; --bord:#2C6B57; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; overflow:hidden; background:#0b2c22; font-family:system-ui,-apple-system,Roboto,sans-serif; color:#fff; }
-  #scene { position:fixed; inset:0; }
-  .haut { position:fixed; top:0; left:0; right:0; padding:12px 14px 8px; display:flex; align-items:center; gap:10px;
-          background:linear-gradient(#0b2c22ee,#0b2c2200); pointer-events:none; }
-  .haut h1 { margin:0; font-size:17px; font-weight:800; letter-spacing:.3px; }
-  .haut .etiq { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--or); }
-  #mission { position:fixed; top:58px; left:12px; right:12px; background:#0E3B2Ef2; border:1px solid #2C6B57; border-radius:16px;
-             padding:10px 12px; display:flex; gap:10px; align-items:center; }
-  #mission .num { width:30px; height:30px; flex:none; border-radius:50%; background:var(--or); color:#2A1C00; font-weight:900;
-                  display:grid; place-items:center; font-size:14px; }
-  #mission .txt { font-size:14px; line-height:1.3; }
-  #mission .barre { position:absolute; left:12px; right:12px; bottom:-1px; height:3px; border-radius:3px; background:#2C6B57; overflow:hidden; }
-  #mission .barre i { display:block; height:100%; width:0; background:var(--or); transition:width .5s; }
-  #info { position:fixed; left:12px; right:12px; bottom:178px; background:#fffdf6; color:#1b1b1b; border-radius:16px; padding:12px 14px;
-          box-shadow:0 8px 30px #0006; transform:translateY(20px); opacity:0; pointer-events:none; transition:.25s; }
-  #info.vu { transform:none; opacity:1; pointer-events:auto; }
-  #info b { color:var(--vert); font-size:15px; display:block; margin-bottom:3px; }
-  #info span { font-size:13.5px; line-height:1.35; }
-  .bas { position:fixed; left:0; right:0; bottom:0; padding:10px 12px 14px; background:linear-gradient(#0b2c2200,#0b2c22 30%); }
-  .ligne { display:flex; gap:8px; margin-bottom:8px; }
-  button { font:inherit; border:1px solid #2C6B57; background:var(--vert2); color:#fff; border-radius:12px; padding:9px 10px;
-           font-size:13px; font-weight:700; flex:1; }
+  body { display:flex; flex-direction:column; }
+  #zone { position:relative; height:52vh; flex:none; margin:6px 6px 0; border-radius:18px; overflow:hidden; background:#0b2c22; }
+  #scene { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #oeilZone { position:absolute; inset:0; background:#000; display:none; align-items:center; justify-content:center; }
+  #oeilZone.vu { display:flex; }
+  #vue { border-radius:50%; box-shadow:0 0 0 5px #111, 0 0 40px #000; background:#000; }
+  #bInfoVue { position:absolute; right:12px; bottom:12px; width:44px; height:44px; border-radius:50%; flex:none; padding:0;
+              font:italic 900 22px Georgia,serif; background:var(--or); color:#2A1C00; border:2px solid #fff; box-shadow:0 2px 10px #0008; }
+  .pastille { position:absolute; top:8px; left:8px; z-index:3; flex:none; padding:6px 12px; min-height:34px; border-radius:20px;
+              font-size:12.5px; background:#0E3B2Ecc; border:1px solid #2C6B57aa; }
+  #charge { position:absolute; inset:0; display:grid; place-items:center; color:var(--doux); font-size:14px; text-align:center; padding:20px; background:#0b2c22; z-index:4; }
+  #panneau { position:relative; flex:1; min-height:0; display:flex; flex-direction:column; padding:6px 8px 8px; }
+  #sous { display:flex; gap:8px; align-items:flex-start; background:#fffdf6; color:#1d2a24; border-radius:12px; padding:7px 10px;
+          font-size:13.5px; line-height:1.3; min-height:44px; max-height:68px; overflow:auto; }
+  #sous .hp { flex:none; color:var(--vert2); font-weight:900; }
+  .onglets { display:flex; gap:6px; margin:7px 0 6px; }
+  .onglets button { min-height:44px; }
+  #contenu { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:6px; }
+  #contenu section { display:none; }
+  #contenu section.vu { display:block; }
+  button { font:inherit; border:1px solid var(--bord); background:var(--vert2); color:#fff; border-radius:12px; padding:9px 10px;
+           font-size:13.5px; font-weight:700; flex:1; min-height:44px; }
   button.actif { background:var(--or); color:#2A1C00; border-color:var(--or); }
-  button.grand { background:var(--or); color:#2A1C00; border-color:var(--or); font-size:15px; padding:12px; }
-  .reg { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--doux); margin:4px 2px; }
-  .reg label { width:92px; flex:none; }
-  input[type=range] { flex:1; accent-color:var(--or); height:28px; }
-  #oeil { position:fixed; inset:0; background:#000; display:none; flex-direction:column; align-items:center; justify-content:center; z-index:5; }
-  #oeil.vu { display:flex; }
-  #vue { width:min(86vw,62vh); height:min(86vw,62vh); border-radius:50%; box-shadow:0 0 0 6px #111, 0 0 60px #000 inset; }
-  #oeil .legende { margin:14px 0 8px; color:var(--doux); font-size:13px; text-align:center; padding:0 20px; min-height:34px; }
-  #oeil .regs { width:min(92vw,460px); }
-  #bravo { position:fixed; inset:0; display:none; place-items:center; background:#0b2c22e6; z-index:9; text-align:center; padding:24px; }
+  button.grand { background:var(--or); color:#2A1C00; border-color:var(--or); font-size:15px; }
+  button.discret { background:transparent; }
+  .ligne { display:flex; gap:7px; margin-bottom:7px; }
+  .carte { background:#0E3B2E; border:1px solid var(--bord); border-radius:14px; padding:10px 12px; margin-bottom:8px; }
+  .carte h3 { margin:0 0 6px; font-size:13px; letter-spacing:1.5px; color:var(--or); text-transform:uppercase; }
+  #mission { display:flex; gap:10px; align-items:center; position:relative; }
+  #mission .num { width:32px; height:32px; flex:none; border-radius:50%; background:var(--or); color:#2A1C00; font-weight:900; display:grid; place-items:center; }
+  #mission .txt { font-size:14px; line-height:1.3; }
+  .barre { height:4px; border-radius:3px; background:var(--bord); overflow:hidden; margin-top:8px; }
+  .barre i { display:block; height:100%; width:0; background:var(--or); transition:width .5s; }
+  #info b { color:var(--or); display:block; margin-bottom:2px; }
+  #info span { font-size:13.5px; line-height:1.35; color:var(--doux); }
+  .petit { font-size:11.5px; color:#9fc7b8; line-height:1.35; }
+  .reg { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--doux); margin:4px 2px; }
+  .reg label { width:84px; flex:none; }
+  input[type=range] { flex:1; accent-color:var(--or); height:34px; }
+  #oLeg { font-size:13.5px; line-height:1.35; color:#fff; }
+  #grossi { color:var(--or); font-weight:800; }
+  .cat { font-size:12px; letter-spacing:1.5px; color:var(--or); font-weight:800; margin:10px 2px 6px; text-transform:uppercase; }
+  .item { display:flex; align-items:center; gap:9px; background:#0E3B2E; border:1px solid var(--bord); border-radius:12px; padding:6px 8px; margin-bottom:6px; }
+  .item .ic { font-size:24px; width:34px; text-align:center; flex:none; }
+  .item .nm { flex:1; font-size:13.5px; font-weight:700; line-height:1.2; }
+  .item .nm small { display:block; font-weight:400; color:#9fc7b8; font-size:11.5px; }
+  .item button { flex:none; }
+  .item .bi { width:44px; padding:0; font:italic 900 19px Georgia,serif; }
+  .item .bu { padding:9px 12px; }
+  .item.choisi { border-color:var(--or); }
+  #fiche { position:absolute; left:8px; right:8px; bottom:8px; background:#fffdf6; color:#1b1b1b; border-radius:16px; padding:14px;
+           box-shadow:0 -6px 30px #0008; display:none; z-index:6; max-height:85%; overflow:auto; }
+  #fiche.vu { display:block; }
+  #fiche h4 { margin:0 0 6px; color:var(--vert); font-size:17px; }
+  #fiche p { margin:5px 0; font-size:13.5px; line-height:1.4; }
+  #fiche .danger { background:#fff1d6; border-left:4px solid #e08a00; padding:6px 8px; border-radius:6px; }
+  #animCtrl { display:none; }
+  #animCtrl.vu { display:block; }
+  #aPhase { font-size:16px; font-weight:800; color:#fff; margin-bottom:4px; }
+  #aTexte { font-size:13px; line-height:1.35; color:var(--doux); margin-bottom:6px; }
+  #schema { position:fixed; inset:0; background:#0b2c22f4; z-index:8; display:none; flex-direction:column; padding:12px; overflow:auto; }
+  #schema.vu { display:flex; }
+  #schema h2 { margin:4px 0 2px; font-size:18px; color:var(--or); }
+  #schemaSvg { background:#fffdf6; border-radius:14px; margin:8px 0; }
+  #schemaSvg svg { width:100%; height:auto; display:block; }
+  #schemaListe { font-size:13.5px; line-height:1.4; }
+  #schemaListe div { margin-bottom:6px; }
+  #schemaListe b { color:var(--or); }
+  #bravo { position:fixed; inset:0; display:none; place-items:center; background:#0b2c22ee; z-index:9; text-align:center; padding:24px; }
   #bravo.vu { display:grid; }
   #bravo h2 { color:var(--or); font-size:28px; margin:8px 0; }
-  #charge { position:fixed; inset:0; display:grid; place-items:center; color:var(--doux); font-size:14px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -51,33 +87,150 @@
 </script>
 </head>
 <body>
-<div id="charge">Préparation du laboratoire…</div>
-<canvas id="scene"></canvas>
-<div class="haut"><div><div class="etiq">LABORATOIRE BARRO</div><h1>Le microscope</h1></div><button id="bSalle" style="pointer-events:auto;flex:none;margin-left:auto;margin-right:54px;padding:8px 14px">Salle</button></div>
-<div id="mission"><div class="num" id="mNum">1</div><div class="txt" id="mTxt"></div><div class="barre"><i id="mBarre"></i></div></div>
-<div id="info"><b id="iNom"></b><span id="iTxt"></span></div>
-<div class="bas">
-  <div class="ligne">
-    <button id="bLampe">Lampe</button>
-    <button id="bLame">Lame</button>
-    <button id="o4">x4</button><button id="o10">x10</button><button id="o40">x40</button>
-  </div>
-  <div class="reg"><label>Vis macro</label><input id="macro" type="range" min="0" max="1000" value="350"></div>
-  <div class="reg"><label>Vis micro</label><input id="micro" type="range" min="0" max="1000" value="500"></div>
-  <div class="ligne" style="margin:6px 0 0"><button class="grand" id="bRegarder">Regarder dans l'oculaire</button></div>
+<div id="zone">
+  <canvas id="scene"></canvas>
+  <div id="oeilZone"><canvas id="vue" width="900" height="900"></canvas><button id="bInfoVue" aria-label="Schéma fléché">i</button></div>
+  <button class="pastille" id="bSalle">‹ Salle</button>
+  <div id="charge">Préparation du laboratoire…</div>
 </div>
-<div id="oeil">
-  <canvas id="vue" width="900" height="900"></canvas>
-  <div class="legende" id="oLeg"></div>
-  <div class="regs">
-    <div class="reg"><label>Vis macro</label><input id="macro2" type="range" min="0" max="1000" value="350"></div>
-    <div class="reg"><label>Vis micro</label><input id="micro2" type="range" min="0" max="1000" value="500"></div>
-    <div class="ligne" style="margin-top:8px"><button id="p4">x4</button><button id="p10">x10</button><button id="p40">x40</button><button id="bFermer">Retour</button></div>
+
+<div id="panneau">
+  <div id="sous"><span class="hp">🔊</span><span id="sousTxt">Bienvenue au poste du microscope.</span></div>
+  <div class="onglets">
+    <button data-o="guide" class="actif">Guide</button><button data-o="materiel">Matériel</button><button data-o="commandes">Commandes</button>
   </div>
+  <div id="contenu">
+    <section id="o-guide" class="vu">
+      <div class="carte">
+        <div id="mission"><div class="num" id="mNum">1</div><div class="txt" id="mTxt"></div></div>
+        <div class="barre"><i id="mBarre"></i></div>
+      </div>
+      <div class="carte" id="animCtrl">
+        <h3 id="aTitre">Simulation animée</h3>
+        <div id="aPhase"></div>
+        <div id="aTexte"></div>
+        <input type="range" id="aTemps" min="0" max="1000" value="0" style="width:100%">
+        <div class="ligne" style="margin:4px 0 0"><button id="aJouer">Pause</button><button id="aFermer">Fermer</button></div>
+        <div class="petit">Simulation simplifiée : formes et durées sont schématisées.</div>
+      </div>
+      <div class="carte" id="info" style="display:none"><b id="iNom"></b><span id="iTxt"></span></div>
+      <div class="ligne"><button class="grand" id="bPres">▶ Écouter la présentation</button><button id="bStop" style="flex:.45">Arrêter</button></div>
+      <div class="carte">
+        <h3>Vie cellulaire — simulations animées</h3>
+        <div class="ligne" style="margin:0"><button id="bMitose">Mitose (racine d'oignon)</button><button id="bEmbryon">Formation de l'embryon</button></div>
+      </div>
+      <p class="petit">Les images observées et les animations sont des simulations simplifiées, dessinées d'après les manuels de SVT
+        et des cours universitaires (OpenStax Biology, Campbell Biologie, embryology.ch).</p>
+    </section>
+    <section id="o-materiel"></section>
+    <section id="o-commandes">
+      <div class="carte"><div id="oLeg"></div><div class="petit" style="margin-top:4px">Grossissement total = objectif × oculaire (x10) : <span id="grossi"></span></div></div>
+      <div class="ligne"><button class="grand" id="bRegarder">👁 Regarder dans l'oculaire</button></div>
+      <div class="ligne"><button id="bLampe">Lampe</button><button id="bLame">Retirer la lame</button><button id="bSchema">i Schéma</button></div>
+      <div class="ligne"><button id="o4">x4 → x40</button><button id="o10">x10 → x100</button><button id="o40">x40 → x400</button></div>
+      <div class="reg"><label>Vis macro</label><input id="macro" type="range" min="0" max="1000" value="350"></div>
+      <div class="reg"><label>Vis micro</label><input id="micro" type="range" min="0" max="1000" value="500"></div>
+      <div class="ligne" style="margin-top:6px"><button id="bEnsemble">Vue d'ensemble</button><button id="bZp" style="flex:.5">Zoom +</button><button id="bZm" style="flex:.5">Zoom −</button></div>
+    </section>
+  </div>
+  <div id="fiche"><h4 id="fNom"></h4><div id="fCorps"></div><div class="ligne" style="margin:10px 0 0"><button id="fFermer" class="grand">Fermer</button></div></div>
 </div>
+
+<div id="schema">
+  <h2 id="sTitre"></h2>
+  <div class="petit">Schéma fléché (simplifié). Chaque flèche relie une partie à son nom.</div>
+  <div id="schemaSvg"></div>
+  <div id="schemaListe"></div>
+  <div class="ligne" style="margin-top:8px"><button id="sEcouter">🔊 Écouter</button><button class="grand" id="sFermer">Fermer</button></div>
+</div>
+
 <div id="bravo"><div><div style="font-size:56px">🔬</div><h2>Bravo, scientifique !</h2>
-  <p style="color:#CFE8DD;line-height:1.4">Tu as vu les cellules de l'oignon. Chaque petite brique est une cellule,<br>et le point au milieu est son noyau.</p>
+  <p style="color:#CFE8DD;line-height:1.4">Tu sais régler un microscope, passer de x40 à x400<br>et reconnaître les parties d'une cellule.</p>
   <button class="grand" id="bRejouer" style="max-width:260px">Explorer librement</button></div></div>
+
+<script type="application/json" id="voix">{
+"microscope-accueil": "Bienvenue au poste du microscope ! Touche le bouton Écouter la présentation, ou suis les missions de l'onglet Guide.",
+"microscope-pres-1": "Bonjour ! Je suis ton professeur de sciences de la vie et de la Terre. Aujourd'hui, je te présente le microscope optique, qui permet de voir les cellules.",
+"microscope-pres-2": "En haut, voici l'oculaire. C'est là que tu poses ton œil. Il grossit l'image dix fois.",
+"microscope-pres-3": "Dessous, le revolver porte trois objectifs : le rouge grossit quatre fois, le jaune dix fois, et le bleu quarante fois. On commence toujours par le plus petit.",
+"microscope-pres-4": "Pour connaître le grossissement total, on multiplie l'objectif par l'oculaire. Quatre fois dix, cela fait quarante. Dix fois dix, cent. Et quarante fois dix, quatre cents.",
+"microscope-pres-5": "Voici la platine. On y pose la lame, tenue par les deux valets. Le trou au milieu laisse passer la lumière.",
+"microscope-pres-6": "Sur le côté, la grosse vis macrométrique monte la platine rapidement. La petite vis micrométrique règle la netteté tout en finesse.",
+"microscope-pres-7": "En bas, la lampe éclaire la lame par en dessous, et le condenseur concentre sa lumière.",
+"microscope-pres-8": "Maintenant, observons ensemble un épiderme d'oignon. J'allume la lampe et je pose la lame sur la platine.",
+"microscope-pres-9": "Je commence avec le petit objectif rouge. Je tourne la vis macro jusqu'à ce que l'image devienne nette.",
+"microscope-pres-10": "Voilà, nous sommes au grossissement quarante. Chaque petite brique est une cellule.",
+"microscope-pres-11": "Je passe à l'objectif jaune et j'affine seulement avec la vis micro. Grossissement cent : on voit mieux les noyaux.",
+"microscope-pres-12": "Enfin, l'objectif bleu, toujours avec la vis micro. Grossissement quatre cents : on voit le noyau, et même le nucléole à l'intérieur.",
+"microscope-pres-13": "Regarde le schéma fléché. La paroi protège la cellule et lui donne sa forme. Contre elle, la membrane contrôle les échanges. Le cytoplasme est le milieu où travaille la cellule. Le noyau, avec son nucléole, contient l'information génétique. Et la grande vacuole est remplie d'eau.",
+"microscope-pres-14": "À toi maintenant ! Suis les missions dans l'onglet Guide. Je te corrigerai si tu te trompes.",
+"microscope-mission-1": "Première mission : touche au moins trois pièces du microscope pour découvrir leur nom.",
+"microscope-mission-2": "Bien ! Maintenant, allume la lampe.",
+"microscope-mission-3": "Va dans l'onglet Matériel et place la lame d'épiderme d'oignon.",
+"microscope-mission-4": "Choisis le petit objectif rouge, celui qui grossit quatre fois.",
+"microscope-mission-5": "Regarde dans l'oculaire et tourne la vis macro jusqu'à obtenir une image nette.",
+"microscope-mission-6": "Très bien ! Passe à l'objectif jaune, puis règle la netteté avec la vis micro.",
+"microscope-mission-7": "Passe maintenant à l'objectif bleu. Attention : seulement la vis micro !",
+"microscope-mission-8": "Superbe ! Touche le bouton i pour voir le schéma fléché de la cellule.",
+"microscope-mission-9": "Observe maintenant une autre lame du Matériel, par exemple la feuille d'élodée ou la paramécie, et rends l'image nette.",
+"microscope-mission-10": "Dernière mission : lance une simulation animée de la vie cellulaire dans l'onglet Guide.",
+"microscope-bravo": "Bravo ! Tu as réussi toutes les missions. Tu es un vrai scientifique !",
+"microscope-erreur-objectif": "Attention ! Commence toujours par le petit objectif rouge. Avec le grand objectif, tu ne trouveras pas l'image et tu risques d'écraser la lame.",
+"microscope-erreur-lumiere": "Tu regardes sans lumière : tout est noir ! Allume d'abord la lampe.",
+"microscope-erreur-lame": "Il n'y a aucune lame sur la platine. Va dans l'onglet Matériel et place une lame.",
+"microscope-erreur-macro": "Stop ! Avec l'objectif bleu, on ne touche plus la grosse vis macro. Utilise seulement la petite vis micro.",
+"microscope-erreur-ecrase": "Crac ! Tu as écrasé la lame avec l'objectif bleu en tournant la vis macro. La lame est cassée. Prends une lame neuve dans le Matériel.",
+"microscope-erreur-cassee": "Cette lame est cassée. On ne voit plus que des éclats de verre. Prends une lame neuve dans l'onglet Matériel.",
+"microscope-erreur-schema": "Il faut d'abord voir une image nette d'un échantillon pour afficher son schéma.",
+"microscope-net-x4": "C'est net ! Grossissement quarante.",
+"microscope-net-x10": "C'est net ! Grossissement cent.",
+"microscope-net-x40": "C'est net ! Grossissement quatre cents.",
+"microscope-piece-oculaire": "L'oculaire : c'est là que tu poses ton œil. Il grossit encore l'image dix fois.",
+"microscope-piece-tete": "La tête porte l'oculaire et guide la lumière jusqu'à ton œil.",
+"microscope-piece-revolver": "Le revolver tourne pour choisir l'objectif. Tourne-le jusqu'au déclic.",
+"microscope-piece-objectif": "Les objectifs : rouge fois quatre, jaune fois dix, bleu fois quarante. On commence toujours par le plus petit.",
+"microscope-piece-platine": "La platine est la table où l'on pose la lame. Elle monte et descend avec les vis.",
+"microscope-piece-valets": "Les valets sont deux pinces qui tiennent la lame immobile.",
+"microscope-piece-lame": "La lame est une fine plaque de verre qui porte l'échantillon, recouvert d'une lamelle.",
+"microscope-piece-condenseur": "Le condenseur concentre la lumière de la lampe sous la lame.",
+"microscope-piece-lampe": "La lampe éclaire la lame par en dessous. Sans lumière, on ne voit rien.",
+"microscope-piece-interrupteur": "L'interrupteur allume et éteint la lampe.",
+"microscope-piece-macro": "La vis macrométrique est la grosse molette. Elle monte la platine vite, pour trouver l'image.",
+"microscope-piece-micro": "La vis micrométrique est la petite molette. Elle bouge très peu, pour rendre l'image bien nette.",
+"microscope-piece-potence": "La potence est le bras du microscope. On le porte par elle, avec l'autre main sous le pied.",
+"microscope-piece-pied": "Le pied rend le microscope stable. On le pose toujours sur une table plate.",
+"microscope-lame-oignon": "Voici l'épiderme d'oignon, coloré à l'eau iodée. On y voit des cellules végétales bien rangées.",
+"microscope-lame-elodee": "Voici une feuille d'élodée, une plante d'aquarium. Ses cellules sont remplies de petits grains verts, les chloroplastes.",
+"microscope-lame-joue": "Voici des cellules de l'intérieur de la joue, colorées au bleu de méthylène. Ce sont des cellules animales, sans paroi.",
+"microscope-lame-sang": "Voici un frottis de sang coloré. Les globules rouges sont très nombreux, les globules blancs sont plus rares et ont un noyau violet.",
+"microscope-lame-paramecie": "Voici une goutte d'eau de mare avec des paramécies vivantes. Ce sont des êtres faits d'une seule cellule, qui nagent grâce à leurs cils.",
+"microscope-acc-lame": "La lame porte l'échantillon. On la tient par les bords, pour ne pas laisser de traces de doigts.",
+"microscope-acc-lamelle": "La lamelle se pose en biais sur la goutte, doucement, pour éviter les bulles d'air. Elle aplatit l'échantillon.",
+"microscope-acc-pipette": "La pipette dépose une petite goutte d'eau ou de colorant sur la lame. Une seule goutte suffit.",
+"microscope-col-iode": "L'eau iodée colore les noyaux en brun jaune. Elle tache, et ne doit pas aller dans les yeux.",
+"microscope-col-bleu": "Le bleu de méthylène colore les noyaux en bleu. Il tache fort : utilise des gants et une blouse.",
+"microscope-col-mgg": "Le colorant de May Grünwald Giemsa colore les cellules du sang. Il contient du méthanol, toxique et inflammable : seul le professeur le manipule.",
+"microscope-schema-oignon": "Cellule d'épiderme d'oignon : une paroi, une membrane, du cytoplasme, un noyau avec son nucléole, et une grande vacuole.",
+"microscope-schema-elodee": "Cellule d'élodée : comme l'oignon, elle a une paroi et une vacuole, mais aussi des chloroplastes verts qui font la photosynthèse.",
+"microscope-schema-joue": "Cellule de la joue : c'est une cellule animale. Elle a une membrane, du cytoplasme et un noyau, mais ni paroi ni chloroplaste.",
+"microscope-schema-sang": "Dans le sang : les globules rouges transportent le dioxygène, les globules blancs nous défendent, et les plaquettes aident à coaguler. Le tout baigne dans le plasma.",
+"microscope-schema-paramecie": "La paramécie est un être vivant fait d'une seule cellule. Ses cils la font nager, elle avale des bactéries par son sillon buccal, et ses vacuoles pulsatiles rejettent l'eau en trop.",
+"microscope-mitose-intro": "Voici une cellule de pointe de racine d'oignon qui se divise. C'est la mitose : une cellule mère donne deux cellules filles identiques.",
+"microscope-mitose-interphase": "Interphase. La cellule grandit et recopie son ADN. Les chromosomes sont encore dépliés : on ne les distingue pas, le noyau paraît granuleux.",
+"microscope-mitose-prophase": "Prophase. Les chromosomes se condensent et deviennent visibles. Chacun est formé de deux chromatides identiques. L'enveloppe du noyau disparaît et le fuseau se met en place.",
+"microscope-mitose-metaphase": "Métaphase. Les chromosomes s'alignent au milieu de la cellule, sur la plaque équatoriale, accrochés aux fibres du fuseau.",
+"microscope-mitose-anaphase": "Anaphase. Les deux chromatides de chaque chromosome se séparent et sont tirées vers les deux pôles opposés de la cellule.",
+"microscope-mitose-telophase": "Télophase. Aux deux pôles, les chromosomes se décondensent, et une nouvelle enveloppe se forme autour de chaque noyau.",
+"microscope-mitose-cytokinese": "Cytokinèse. Chez les plantes, une nouvelle paroi se construit au milieu de la cellule. On obtient deux cellules filles, avec chacune les mêmes seize chromosomes.",
+"microscope-embryon-intro": "Voici les premiers jours de la vie d'un embryon humain. Tout se passe dans la trompe, puis dans l'utérus de la mère.",
+"microscope-embryon-fecondation": "Fécondation. Un seul spermatozoïde traverse l'enveloppe de l'ovocyte. Le noyau du père et celui de la mère se rapprochent, puis s'unissent.",
+"microscope-embryon-zygote": "Zygote. C'est la toute première cellule du nouvel être humain. Elle contient quarante-six chromosomes : vingt-trois venus du père et vingt-trois venus de la mère.",
+"microscope-embryon-deux": "Deux cellules. Environ trente heures après la fécondation, le zygote se divise par mitose. C'est le début de la segmentation.",
+"microscope-embryon-quatre": "Quatre cellules, vers le deuxième jour. Les cellules se divisent sans grandir : elles deviennent de plus en plus petites.",
+"microscope-embryon-huit": "Huit cellules, vers le troisième jour. L'embryon garde la même taille, toujours protégé par son enveloppe, la zone pellucide.",
+"microscope-embryon-morula": "Morula. Vers le troisième ou le quatrième jour, l'embryon compte seize cellules ou plus, serrées comme une petite mûre. Il arrive alors dans l'utérus.",
+"microscope-embryon-blastocyste": "Blastocyste. Vers le cinquième jour, une cavité remplie de liquide se forme. Les cellules du bord participeront au placenta, et le petit amas intérieur, le bouton embryonnaire, deviendra l'embryon. Vers le septième jour, il s'implante dans la paroi de l'utérus."
+}</script>
 
 <script type="module">
 import * as THREE from 'three';
@@ -87,20 +240,52 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 const $ = id => document.getElementById(id);
 const parle = m => { try { window.BarroLabo && BarroLabo.postMessage(m); } catch (e) {} };
+const VOIX = JSON.parse($('voix').textContent);
+const BASE_VOIX = 'https://barro-medias.pages.dev/voix/labo/';
+const lisse = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const alea = seed => { let s = (seed | 0) % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 
-// ───────────── état de l'expérience ─────────────
-const etat = { lampe: false, lame: false, obj: 4, macro: 0.35, micro: 0.5, regarde: false };
-let sale = true;   // l'image 3D est redessinée seulement quand quelque chose change
-const NET = { 4: 0.62, 10: 0.66, 40: 0.68 };       // position de netteté de la platine pour chaque objectif
-const mise = () => etat.macro + (etat.micro - 0.5) * 0.06;
-const PORTEE = { 4: 0.35, 10: 0.22, 40: 0.10 };  // plus l'objectif grossit, plus la mise au point est délicate
+// ───────────── voix du professeur ─────────────
+let audio = null, finVoix = null, enTour = false;
+function dire(id) {
+  const t = VOIX[id] || '';
+  $('sousTxt').textContent = t;
+  if (audio) { audio.onended = audio.onerror = null; try { audio.pause(); } catch (e) {} audio = null; }
+  if (finVoix) { const f = finVoix; finVoix = null; f(); }
+  return new Promise(res => {
+    let fait = false, minu = null;
+    const fin = () => { if (fait) return; fait = true; clearTimeout(minu); if (finVoix === fin) finVoix = null; res(); };
+    finVoix = fin;
+    const a = new Audio(BASE_VOIX + id + '.mp3'); audio = a;
+    const secours = () => { if (fait || audio !== a) return; clearTimeout(minu); minu = setTimeout(fin, Math.max(1800, t.length * 62)); };
+    a.onended = fin; a.onerror = secours;
+    const p = a.play(); if (p && p.catch) p.catch(secours);
+  });
+}
+function taire() { if (audio) { audio.onended = audio.onerror = null; try { audio.pause(); } catch (e) {} audio = null; } if (finVoix) finVoix(); }
+const dernierDit = {};
+function erreur(nom) {                       // une phrase d'erreur, sans la répéter en boucle
+  if (enTour) return;
+  const id = 'microscope-erreur-' + nom, n = performance.now();
+  if (dernierDit[id] && n - dernierDit[id] < 5000) return;
+  dernierDit[id] = n; dire(id); if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+}
+
+// ───────────── état ─────────────
+const etat = { lampe: false, lame: null, casse: false, obj: 10, macro: 0.35, micro: 0.5, netPetit: false, schemaVu: false, autreNet: false, animVue: false };
+let mode = '3d';     // '3d' | 'oeil' | 'anim'
+let sale = true;
+const NET = { 4: 0.62, 10: 0.64, 40: 0.655 };   // objectifs presque parfocaux
+const PORTEE = { 4: 0.35, 10: 0.15, 40: 0.08 };
+const CONTACT = NET[40] + 0.07;            // au-delà, l'objectif x40 touche la lame
+const mise = () => etat.macro + (etat.micro - 0.5) * 0.1;
 const flou = () => Math.min(1, Math.abs(mise() - NET[etat.obj]) / PORTEE[etat.obj]);
+const estNet = () => etat.lampe && etat.lame && !etat.casse && flou() < 0.12;
 
-// ───────────── scène 3D ─────────────
-const canvas = $('scene');
+// ───────────── scène 3D (modèle de la v1) ─────────────
+const zone = $('zone'), canvas = $('scene');
 const rendu = new THREE.WebGLRenderer({ canvas, antialias: true });
-rendu.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-rendu.setSize(innerWidth, innerHeight);
+rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
 rendu.toneMapping = THREE.ACESFilmicToneMapping;
 rendu.toneMappingExposure = 1.05;
 rendu.shadowMap.enabled = true;
@@ -110,13 +295,15 @@ scene.background = new THREE.Color(0x0b2c22);
 scene.fog = new THREE.Fog(0x0b2c22, 70, 140);
 const pmrem = new THREE.PMREMGenerator(rendu);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const ANISO = rendu.capabilities.getMaxAnisotropy();
 
-const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.5, 300);
-camera.position.set(30, 26, 38);
+const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 300);
+const VUE0 = { pos: new THREE.Vector3(30, 26, 38), cible: new THREE.Vector3(0, 12, 0) };
+camera.position.copy(VUE0.pos);
 const ctrl = new OrbitControls(camera, canvas);
-ctrl.target.set(0, 12, 0);
+ctrl.target.copy(VUE0.cible);
 ctrl.enableDamping = true; ctrl.dampingFactor = 0.08;
-ctrl.minDistance = 16; ctrl.maxDistance = 75; ctrl.maxPolarAngle = Math.PI * 0.49; ctrl.enablePan = false;
+ctrl.minDistance = 8; ctrl.maxDistance = 75; ctrl.maxPolarAngle = Math.PI * 0.49; ctrl.enablePan = false;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x1d3b30, 0.6));
 const soleil = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -125,34 +312,30 @@ soleil.shadow.mapSize.set(1024, 1024); soleil.shadow.camera.left = -25; soleil.s
 soleil.shadow.camera.top = 25; soleil.shadow.camera.bottom = -25; soleil.shadow.bias = -0.0005;
 scene.add(soleil);
 
-// table
 const table = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 1.2, 64),
   new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: 0.55, metalness: 0.05 }));
 table.position.y = -0.6; table.receiveShadow = true; scene.add(table);
 
-// matériaux
 const emailBlanc = new THREE.MeshPhysicalMaterial({ color: 0xf1f3f5, roughness: 0.28, metalness: 0.15, clearcoat: 0.7, clearcoatRoughness: 0.2 });
 const led = new THREE.MeshStandardMaterial({ color: 0x1f6fff, emissive: 0x2f7bff, emissiveIntensity: 1.6 });
 const noirMat = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.45, metalness: 0.2 });
 const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.12, metalness: 1 });
 const caoutchouc = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 });
-const verre = new THREE.MeshPhysicalMaterial({ color: 0xcfeff5, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.35 });
-const crante = (() => {                       // molette crantée : bandes en relief
+const verre = new THREE.MeshPhysicalMaterial({ color: 0xcfeff5, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.35, clearcoat: 1 });
+const crante = (() => {
   const c = document.createElement('canvas'); c.width = 256; c.height = 8;
   const g = c.getContext('2d'); for (let i = 0; i < 64; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(i * 4, 0, 4, 8); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
 const moletteMat = new THREE.MeshStandardMaterial({ color: 0x202428, roughness: 0.5, metalness: 0.4, bumpMap: crante, bumpScale: 0.6 });
 
-const pieces = [];   // objets que l'on peut toucher
+const pieces = [];
 const piece = (m, id) => { m.userData.piece = id; m.castShadow = true; m.receiveShadow = true; pieces.push(m); return m; };
 const micro = new THREE.Group(); scene.add(micro);
 
-// socle (pied)
 const socle = piece(new THREE.Mesh(new RoundedBoxGeometry(15, 2.6, 19, 6, 1.1), emailBlanc), 'pied');
 socle.position.set(0, 1.3, 0); micro.add(socle);
 const bandeLed = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.18, 0.1), led); bandeLed.position.set(0, 1.0, 9.56); micro.add(bandeLed);
 const anneauLed = new THREE.Mesh(new THREE.TorusGeometry(2.75, 0.07, 8, 64), led); anneauLed.rotation.x = Math.PI / 2; anneauLed.position.set(0, 19.5, 2.0); micro.add(anneauLed);
-// bras (potence) : profil courbe extrudé
 const profil = new THREE.Shape();
 profil.moveTo(-8.2, 2); profil.lineTo(-3.6, 2); profil.lineTo(-3.6, 11);
 profil.bezierCurveTo(-3.6, 15, -1.5, 17.5, 1.5, 18.2); profil.lineTo(1.5, 22.2);
@@ -160,14 +343,12 @@ profil.lineTo(-3.5, 22.2); profil.bezierCurveTo(-7.5, 20.5, -8.2, 16, -8.2, 11);
 const brasGeo = new THREE.ExtrudeGeometry(profil, { depth: 4.2, bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.5, bevelSegments: 4, curveSegments: 24 });
 const bras = piece(new THREE.Mesh(brasGeo, emailBlanc), 'potence');
 bras.rotation.y = -Math.PI / 2; bras.position.set(2.1, 0, 0); micro.add(bras);
-// tête et tube
 const tete = piece(new THREE.Mesh(new RoundedBoxGeometry(5.4, 3.6, 7.2, 4, 0.8), emailBlanc), 'tete');
 tete.position.set(0, 21.4, -0.4); micro.add(tete);
 const tube = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 6.5, 40), noirMat), 'oculaire');
 tube.position.set(0, 25.2, 1.6); tube.rotation.x = -0.55; micro.add(tube);
 const bonnette = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.3, 1.4, 40), caoutchouc), 'oculaire');
 bonnette.position.set(0, 28.0, 3.4); bonnette.rotation.x = -0.55; micro.add(bonnette);
-// revolver et objectifs
 const revolver = new THREE.Group(); revolver.position.set(0, 18.9, 2.0); revolver.rotation.x = 0.18; micro.add(revolver);
 revolver.add(piece(new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 1.0, 48), chrome), 'revolver'));
 const objectifs = {};
@@ -180,7 +361,6 @@ const objectifs = {};
   o.position.set(Math.sin(ang) * 1.5, -0.5, Math.cos(ang) * 1.5); o.rotation.set(Math.cos(ang) * 0.22, 0, -Math.sin(ang) * 0.22);
   o.userData.ang = ang; revolver.add(o); objectifs[g] = o;
 });
-// platine, valets, lame, condenseur
 const platine = new THREE.Group(); micro.add(platine);
 const plaque = piece(new THREE.Mesh(new RoundedBoxGeometry(10, 0.7, 9, 3, 0.25), noirMat), 'platine'); platine.add(plaque);
 const trou = new THREE.Mesh(new THREE.CircleGeometry(0.75, 32), new THREE.MeshBasicMaterial({ color: 0x111111 }));
@@ -190,12 +370,19 @@ for (const x of [-3.2, 3.2]) {
   v.position.set(x, 0.5, 1.0); v.rotation.y = x > 0 ? -0.35 : 0.35; platine.add(v);
 }
 const lame = piece(new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.12, 2.6), verre), 'lame');
-const goutte = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.05, 32), new THREE.MeshStandardMaterial({ color: 0xc98bb5, transparent: true, opacity: 0.7 }));
+const goutteMat = new THREE.MeshStandardMaterial({ color: 0xc98bb5, transparent: true, opacity: 0.75, roughness: 0.2 });
+const goutte = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.05, 32), goutteMat);
 goutte.position.y = 0.08; lame.add(goutte);
+const lamelle = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.04, 2.0), verre); lamelle.position.y = 0.13; lame.add(lamelle);
+const fissures = (() => {                    // éclats visibles quand la lame est écrasée
+  const p = [], r = alea(5);
+  for (let i = 0; i < 9; i++) { const a = r() * 6.28, l = 0.6 + r() * 2.2; p.push(0, 0.07, 0, Math.cos(a) * l, 0.07, Math.sin(a) * l * 0.7); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x222222 })); l.visible = false; return l; })();
+lame.add(fissures);
 lame.position.set(0, 0.44, 2.0); lame.visible = false; platine.add(lame);
 const condenseur = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.8, 1.6, 32), noirMat), 'condenseur');
 condenseur.position.set(0, -1.2, 2.0); platine.add(condenseur);
-// lampe
 const lampeMat = new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xfff3c4, emissiveIntensity: 0, roughness: 0.2 });
 const lampe = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.4, 40), lampeMat), 'lampe');
 lampe.position.set(0, 2.75, 2.0); micro.add(lampe);
@@ -203,10 +390,8 @@ const lumiere = new THREE.PointLight(0xfff1c0, 0, 14, 2); lumiere.position.set(0
 const faisceau = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.1, 1, 24, 1, true),
   new THREE.MeshBasicMaterial({ color: 0xfff1c0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
 micro.add(faisceau);
-// interrupteur
 const inter = piece(new THREE.Mesh(new RoundedBoxGeometry(0.9, 1.2, 1.6, 3, 0.3), noirMat), 'interrupteur');
 inter.position.set(7.6, 1.4, 5.5); micro.add(inter);
-// vis macro et micro, des deux côtés
 const molettes = [];
 for (const s of [-1, 1]) {
   const macroM = piece(new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.9, 64), moletteMat), 'macro');
@@ -217,89 +402,180 @@ for (const s of [-1, 1]) {
   axe.rotation.z = Math.PI / 2; axe.position.set(s * 2.45, 8.2, -5.6); micro.add(axe);
   molettes.push(macroM, microM);
 }
-// support de platine
 const crem = piece(new THREE.Mesh(new RoundedBoxGeometry(3.2, 3.4, 2.4, 3, 0.3), emailBlanc), 'potence');
 platine.add(crem); crem.position.set(0, -1.6, -3.6);
 
-// ───────────── textes des pièces ─────────────
-const PIECES = {
-  oculaire: ['L\'oculaire', 'C\'est là que tu poses ton œil. Il agrandit encore l\'image dix fois.'],
-  tete: ['La tête', 'Elle porte l\'oculaire et guide la lumière jusqu\'à ton œil.'],
-  revolver: ['Le revolver', 'Il tourne pour choisir l\'objectif. Tourne-le jusqu\'au déclic.'],
-  objectif: ['Les objectifs', 'Rouge x4, jaune x10, bleu x40. On commence toujours par le plus petit, x4.'],
-  platine: ['La platine', 'La table où l\'on pose la lame. Elle monte et descend avec les vis.'],
-  valets: ['Les valets', 'Deux pinces qui tiennent la lame immobile.'],
-  lame: ['La lame', 'Une fine plaque de verre. On y pose une peau d\'oignon, colorée pour mieux voir.'],
-  condenseur: ['Le condenseur', 'Il concentre la lumière de la lampe sous la lame.'],
-  lampe: ['La lampe', 'Elle éclaire la lame par en dessous. Sans lumière, on ne voit rien.'],
-  interrupteur: ['L\'interrupteur', 'Il allume et éteint la lampe.'],
-  macro: ['La vis macrométrique', 'La grosse molette : elle monte la platine vite, pour trouver l\'image.'],
-  micro: ['La vis micrométrique', 'La petite molette : elle bouge très peu, pour rendre l\'image bien nette.'],
-  potence: ['La potence', 'Le bras du microscope. C\'est par lui qu\'on le porte, avec l\'autre main sous le pied.'],
-  pied: ['Le pied', 'Il rend le microscope stable. On le pose toujours sur une table plate.'],
-};
-let minuteInfo;
-function montrer(id) {
-  const [n, t] = PIECES[id] || ['', ''];
-  $('iNom').textContent = n; $('iTxt').textContent = t; $('info').classList.add('vu');
-  clearTimeout(minuteInfo); minuteInfo = setTimeout(() => $('info').classList.remove('vu'), 4500);
-  survol = id;
-}
-let survol = null;
+// étiquette 3D (canvas haute résolution)
+const etiq = (() => {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 192;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = ANISO; t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.scale.set(7.2, 1.35, 1); s.renderOrder = 10; s.visible = false; scene.add(s);
+  s.userData.ecrire = txt => {
+    const g = c.getContext('2d'); g.clearRect(0, 0, 1024, 192);
+    g.font = '800 84px system-ui, Roboto, sans-serif'; const w = Math.min(1000, g.measureText(txt).width + 90);
+    g.fillStyle = 'rgba(14,59,46,0.94)'; g.beginPath(); g.roundRect((1024 - w) / 2, 22, w, 148, 74); g.fill();
+    g.strokeStyle = '#F2B544'; g.lineWidth = 8; g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 512, 98);
+    t.needsUpdate = true;
+  };
+  return s; })();
 
-// ───────────── mission ─────────────
-const ETAPES = [
-  ['Touche les pièces du microscope pour découvrir leur nom.', () => vues.size >= 3],
-  ['Allume la lampe.', () => etat.lampe],
-  ['Place la lame avec la peau d\'oignon.', () => etat.lame],
-  ['Choisis le petit objectif rouge, x4.', () => etat.obj === 4],
-  ['Regarde dans l\'oculaire et tourne la vis macro jusqu\'à une image nette.', () => etat.regarde && etat.obj === 4 && flou() < 0.12],
-  ['Passe à l\'objectif jaune x10, puis règle avec la vis micro.', () => etat.regarde && etat.obj === 10 && flou() < 0.12],
-];
-const vues = new Set();
-let etape = 0, fini = false;
-function majMission() {
-  while (etape < ETAPES.length && ETAPES[etape][1]()) {
-    etape++; parle('etape:' + etape);
-    if (navigator.vibrate) navigator.vibrate(40);
-  }
-  sale = true;
-  if (etat.regarde) dessineVue();
-  if (etape >= ETAPES.length && !fini) { fini = true; setTimeout(() => $('bravo').classList.add('vu'), 600); parle('termine'); }
-  $('mNum').textContent = Math.min(etape + 1, ETAPES.length);
-  $('mTxt').textContent = etape < ETAPES.length ? ETAPES[etape][0] : 'Mission réussie ! Explore librement.';
-  $('mBarre').style.width = (100 * etape / ETAPES.length) + '%';
+// ───────────── caméra : zoom automatique ─────────────
+const NOMS = { oculaire: "L'oculaire", tete: 'La tête', revolver: 'Le revolver', objectif: 'Les objectifs', platine: 'La platine', valets: 'Les valets',
+  lame: 'La lame', condenseur: 'Le condenseur', lampe: 'La lampe', interrupteur: "L'interrupteur", macro: 'Vis macrométrique', micro: 'Vis micrométrique',
+  potence: 'La potence', pied: 'Le pied' };
+const FOCUS = {
+  oculaire: [() => bonnette, [0.3, 0.55, 1], 12], tete: [() => tete, [0.6, 0.4, 1], 15], revolver: [() => revolver, [0.5, 0.05, 1], 12],
+  objectif: [() => objectifs[etat.obj], [0.5, 0.05, 1], 11], platine: [() => plaque, [0.35, 0.6, 1], 14], valets: [() => plaque, [0.35, 0.6, 1], 13],
+  lame: [() => lame, [0.3, 0.7, 1], 11], condenseur: [() => condenseur, [0.7, -0.05, 1], 11], lampe: [() => lampe, [0.6, 0.35, 1], 12],
+  interrupteur: [() => inter, [1, 0.4, 0.6], 10], macro: [() => molettes[0], [-1, 0.25, 0.35], 12], micro: [() => molettes[1], [-1, 0.25, 0.35], 11],
+  potence: [() => bras, [-0.3, 0.3, 1], 30], pied: [() => socle, [0.4, 0.6, 1], 26],
+};
+let vol = null, focusActuel = null;
+function volVers(cible, pos, dur = 800) {
+  vol = { c0: ctrl.target.clone(), p0: camera.position.clone(), c1: cible.clone(), p1: pos.clone(), t0: performance.now(), dur }; sale = true;
 }
-$('bSalle').onclick = () => { location.href = 'salle.html'; };
-$('bRejouer').onclick = () => $('bravo').classList.remove('vu');
+function zoomSur(id, force) {
+  if (mode !== '3d' || (!force && focusActuel === id) || !FOCUS[id]) return;
+  focusActuel = id;
+  const [obj, dir, d] = FOCUS[id], c = new THREE.Vector3();
+  obj().getWorldPosition(c);
+  volVers(c, c.clone().add(new THREE.Vector3(...dir).normalize().multiplyScalar(d)));
+}
+function vueEnsemble() { focusActuel = null; volVers(VUE0.cible, VUE0.pos); }
+function zoomFacteur(f) {
+  const v = camera.position.clone().sub(ctrl.target), d = THREE.MathUtils.clamp(v.length() * f, ctrl.minDistance, ctrl.maxDistance);
+  volVers(ctrl.target, ctrl.target.clone().add(v.setLength(d)), 450);
+}
+let minuEtiq;
+function montrerPiece(id, parler = true) {
+  $('info').style.display = ''; $('iNom').textContent = NOMS[id] || ''; $('iTxt').textContent = VOIX['microscope-piece-' + id] || '';
+  const p = new THREE.Vector3(); (FOCUS[id] ? FOCUS[id][0]() : lame).getWorldPosition(p);
+  etiq.userData.ecrire(NOMS[id] || ''); etiq.position.copy(p).add(new THREE.Vector3(0, 2.6, 0)); etiq.visible = true; sale = true;
+  clearTimeout(minuEtiq); minuEtiq = setTimeout(() => { etiq.visible = false; sale = true; }, 5000);
+  if (parler && !enTour) dire('microscope-piece-' + id);
+}
+
+// ───────────── échantillons et matériel ─────────────
+const ECH = {
+  oignon: { ic: '🧅', nom: "Épiderme d'oignon", sous: "coloré à l'eau iodée", coul: 0xd9a441,
+    role: "Fine peau prélevée sur une écaille d'oignon. Montre des cellules végétales : paroi, noyau, grande vacuole.",
+    danger: "Aucun danger. L'eau iodée tache : évite le contact avec les yeux." },
+  elodee: { ic: '🌿', nom: "Feuille d'élodée", sous: 'chloroplastes', coul: 0x3c9a3c,
+    role: "Petite feuille d'une plante d'aquarium, épaisse de deux couches de cellules seulement. On y voit les chloroplastes, qui font la photosynthèse.",
+    danger: 'Aucun danger.' },
+  joue: { ic: '👄', nom: 'Cellules de la joue', sous: 'bleu de méthylène', coul: 0x4f6fd0,
+    role: "Cellules raclées doucement à l'intérieur de la joue avec un coton-tige propre. Ce sont des cellules animales : pas de paroi.",
+    danger: "Utilise ton propre coton-tige, jamais celui d'un autre, et jette-le ensuite. Le bleu de méthylène tache." },
+  sang: { ic: '🩸', nom: 'Frottis sanguin', sous: 'globules rouges et blancs', coul: 0xc43c4c,
+    role: "Fine couche de sang étalée sur une lame et colorée (May-Grünwald Giemsa). On y voit de très nombreux globules rouges, quelques globules blancs et des plaquettes. On utilise des lames du commerce.",
+    danger: "Ne fais jamais de prélèvement de sang en classe. Le colorant contient du méthanol : toxique." },
+  paramecie: { ic: '🦠', nom: 'Paramécie vivante', sous: 'eau de mare, en mouvement', coul: 0xcfe6ef,
+    role: "Être vivant fait d'une seule cellule, qui nage dans l'eau douce grâce à des milliers de cils. On ajoute parfois un produit épaississant pour la ralentir.",
+    danger: "Eau de mare : lave-toi les mains après la manipulation." },
+};
+const MATERIEL = [
+  ['Lames préparées', Object.keys(ECH).map(k => ({ id: k, type: 'lame', ...ECH[k] }))],
+  ['Accessoires', [
+    { id: 'lame', type: 'acc', ic: '▭', nom: 'Lame de verre', sous: '76 × 26 mm', role: "Plaque de verre qui porte l'échantillon. On la tient par les bords.", danger: 'Verre : peut se casser et couper. Signale toute lame cassée au professeur.' },
+    { id: 'lamelle', type: 'acc', ic: '◻', nom: 'Lamelle', sous: 'très fine', role: "Petit carré de verre très fin posé sur la goutte : il aplatit l'échantillon et protège l'objectif.", danger: 'Très fragile et coupante une fois cassée.' },
+    { id: 'pipette', type: 'acc', ic: '💧', nom: 'Pipette compte-gouttes', sous: 'une goutte suffit', role: "Dépose une goutte d'eau ou de colorant sur la lame.", danger: "Ne jamais pipeter avec la bouche." },
+  ]],
+  ['Colorants', [
+    { id: 'iode', type: 'col', ic: '🟫', nom: 'Eau iodée (lugol)', sous: 'noyaux brun-jaune', role: "Colore les noyaux et l'amidon (en bleu-noir). Utilisée pour l'épiderme d'oignon.", danger: 'Irritante pour les yeux, tache la peau et les vêtements. Ne pas avaler.' },
+    { id: 'bleu', type: 'col', ic: '🟦', nom: 'Bleu de méthylène', sous: 'noyaux bleus', role: 'Colore les noyaux en bleu. Utilisé pour les cellules de la joue.', danger: 'Nocif en cas d\'ingestion, tache fortement. Gants et blouse.' },
+    { id: 'mgg', type: 'col', ic: '🟪', nom: 'May-Grünwald Giemsa', sous: 'cellules du sang', role: 'Colore les globules blancs (noyau violet) et les globules rouges (rose).', danger: 'Contient du méthanol : toxique et inflammable. Manipulé par le professeur seulement.' },
+  ]],
+];
+function construireMateriel() {
+  const s = $('o-materiel'); s.innerHTML = '';
+  for (const [cat, liste] of MATERIEL) {
+    const h = document.createElement('div'); h.className = 'cat'; h.textContent = cat; s.appendChild(h);
+    for (const it of liste) {
+      const d = document.createElement('div'); d.className = 'item'; d.id = 'it-' + it.id;
+      d.innerHTML = `<div class="ic">${it.ic}</div><div class="nm">${it.nom}<small>${it.sous}</small></div><button class="bi">i</button><button class="bu">${it.type === 'lame' ? 'Placer' : 'Utiliser'}</button>`;
+      d.querySelector('.bi').onclick = () => fiche(it);
+      d.querySelector('.bu').onclick = () => utiliser(it);
+      s.appendChild(d);
+    }
+  }
+}
+function fiche(it) {
+  $('fNom').textContent = it.ic + ' ' + it.nom;
+  $('fCorps').innerHTML = `<p><b>Rôle :</b> ${it.role}</p><p class="danger"><b>⚠ Danger / précaution :</b> ${it.danger}</p>`;
+  $('fiche').classList.add('vu');
+}
+$('fFermer').onclick = () => $('fiche').classList.remove('vu');
+function utiliser(it) {
+  if (it.type === 'lame') { setLame(it.id); return; }
+  if (it.type === 'acc') { if (!enTour) dire('microscope-acc-' + it.id); if (it.id === 'lame' && etat.casse && etat.lame) setLame(etat.lame); zoomSur('lame', true); }
+  if (it.type === 'col') { if (!enTour) dire('microscope-col-' + it.id); if (etat.lame) { goutteMat.color.set({ iode: 0xd9a441, bleu: 0x3f5fd0, mgg: 0x9a4a9a }[it.id]); sale = true; } zoomSur('lame', true); }
+}
 
 // ───────────── commandes ─────────────
-function setLampe(v) { etat.lampe = v; $('bLampe').classList.toggle('actif', v); majMission(); }
-function setLame(v) { etat.lame = v; lame.visible = v; $('bLame').classList.toggle('actif', v); majMission(); }
 let cibleRev = 0;
+function setLampe(v) { etat.lampe = v; $('bLampe').classList.toggle('actif', v); $('bLampe').textContent = v ? 'Lampe allumée' : 'Lampe éteinte'; zoomSur('lampe'); majTout(); }
+function setLame(id) {
+  etat.lame = id; etat.casse = false; etat.netPetit = false;
+  lame.visible = !!id; fissures.visible = false; verre.color.set(0xcfeff5);
+  if (id) { goutteMat.color.set(ECH[id].coul); if (!enTour) dire('microscope-lame-' + id); }
+  document.querySelectorAll('.item').forEach(e => e.classList.toggle('choisi', e.id === 'it-' + id));
+  $('bLame').disabled = !id; zoomSur('lame', true); majTout();
+}
 function setObj(g) {
+  if (g === 40 && etat.obj !== 40 && etat.lame && !etat.casse && !etat.netPetit) erreur('objectif');
   etat.obj = g; cibleRev = -objectifs[g].userData.ang;
-  for (const k of [4, 10, 40]) { $('o' + k).classList.toggle('actif', k === g); $('p' + k).classList.toggle('actif', k === g); }
-  majMission();
+  for (const k of [4, 10, 40]) $('o' + k).classList.toggle('actif', k === g);
+  zoomSur('revolver'); majTout();
 }
 function setReg(nom, v) {
-  etat[nom] = v / 1000;
-  for (const id of [nom, nom + '2']) $(id).value = v;
-  majMission();
+  const avant = etat[nom];
+  etat[nom] = v / 1000; $(nom).value = v;
+  if (nom === 'macro' && etat.obj === 40 && etat.lame && !etat.casse && v / 1000 !== avant) {
+    if (mise() > CONTACT) {                 // l'objectif x40 écrase la lame
+      etat.casse = true; fissures.visible = true; verre.color.set(0xb9c4c8);
+      if (!enTour) { dernierDit['microscope-erreur-ecrase'] = 0; erreur('ecrase'); }
+    } else if (v / 1000 > avant) erreur('macro');
+  }
+  zoomSur(nom); majTout();
 }
 $('bLampe').onclick = () => setLampe(!etat.lampe);
-$('bLame').onclick = () => setLame(!etat.lame);
-for (const g of [4, 10, 40]) { $('o' + g).onclick = () => setObj(g); $('p' + g).onclick = () => setObj(g); }
-for (const n of ['macro', 'micro']) for (const id of [n, n + '2']) $(id).oninput = e => setReg(n, +e.target.value);
-$('bRegarder').onclick = () => { etat.regarde = true; $('oeil').classList.add('vu'); majMission(); };
-$('bFermer').onclick = () => { etat.regarde = false; sale = true; $('oeil').classList.remove('vu'); };
+$('bLame').onclick = () => setLame(null);
+for (const g of [4, 10, 40]) $('o' + g).onclick = () => setObj(g);
+for (const n of ['macro', 'micro']) $(n).oninput = e => setReg(n, +e.target.value);
+$('bEnsemble').onclick = () => { if (mode !== '3d') setMode('3d'); vueEnsemble(); };
+$('bZp').onclick = () => { if (mode === '3d') zoomFacteur(0.72); };
+$('bZm').onclick = () => { if (mode === '3d') zoomFacteur(1.38); };
+$('bSalle').onclick = () => { location.href = 'salle.html'; };
+$('bRejouer').onclick = () => $('bravo').classList.remove('vu');
+document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => onglet(b.dataset.o));
+function onglet(o) {
+  document.querySelectorAll('.onglets button').forEach(b => b.classList.toggle('actif', b.dataset.o === o));
+  document.querySelectorAll('#contenu section').forEach(s => s.classList.toggle('vu', s.id === 'o-' + o));
+}
+function setMode(m) {
+  mode = m;
+  $('oeilZone').classList.toggle('vu', m !== '3d');
+  $('bInfoVue').style.display = m === 'oeil' ? '' : 'none';
+  $('bRegarder').textContent = m === 'oeil' ? '↩ Revenir au microscope 3D' : "👁 Regarder dans l'oculaire";
+  $('bRegarder').classList.toggle('grand', true);
+  vue.style.filter = 'none'; cleVue = ''; sale = true;
+  if (m === 'oeil') dessineVue();
+}
+function regarder() {
+  if (mode === 'oeil') { setMode('3d'); return; }
+  if (mode === 'anim') fermerAnim();
+  setMode('oeil'); onglet('commandes');
+  if (!etat.lampe) erreur('lumiere'); else if (!etat.lame) erreur('lame'); else if (etat.casse) erreur('cassee');
+  majTout();
+}
+$('bRegarder').onclick = regarder;
 
-// toucher une pièce dans la 3D
+// toucher une pièce dans la 3D (surTape, repris de la v1)
 const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
-let depart = null;
-// Toucher court détecté avec les événements tactiles : OrbitControls ne les bloque pas.
 const surTape = (() => {
-  const rappels = []; let dernierTouch = 0;
+  const rappels = []; let dernierTouch = 0, depart = null;
   const debut = (x, y) => { depart = [x, y, performance.now()]; };
   const fin = (x, y) => {
     if (depart && Math.hypot(x - depart[0], y - depart[1]) < 16 && performance.now() - depart[2] < 650)
@@ -314,90 +590,575 @@ const surTape = (() => {
   return f => rappels.push(f);
 })();
 surTape(e => {
-  pt.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (mode !== '3d' || enTour) return;
+  const r = canvas.getBoundingClientRect();
+  pt.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(pt, camera);
-  const h = ray.intersectObjects(pieces, false)[0];
+  const h = ray.intersectObjects(pieces, false).find(x => x.object.visible);
   if (!h) return;
-  const id = h.object.userData.piece; vues.add(id); montrer(id);
+  const id = h.object.userData.piece; vues.add(id);
+  montrerPiece(id); focusActuel = null; zoomSur(id);
   if (id === 'interrupteur' || id === 'lampe') setLampe(!etat.lampe);
-  else if (id === 'lame') setLame(!etat.lame);
   else if (id === 'revolver' || id === 'objectif') setObj(etat.obj === 4 ? 10 : etat.obj === 10 ? 40 : 4);
   else if (id === 'macro') setReg('macro', Math.min(1000, Math.round(etat.macro * 1000) + 60));
   else if (id === 'micro') setReg('micro', Math.min(1000, Math.round(etat.micro * 1000) + 60));
-  majMission();
+  majTout();
 });
 
-// ───────────── ce que l'on voit dans l'oculaire ─────────────
-const vue = $('vue'), vg = vue.getContext('2d');
-const cellules = (() => {      // épiderme d'oignon : des « briques » allongées, avec un noyau
-  const L = [], alea = (s => () => (s = (s * 9301 + 49297) % 233280) / 233280)(7);
-  for (let r = -14; r < 14; r++) {
-    let x = -700 + alea() * 60;
-    while (x < 700) {
-      const w = 70 + alea() * 60, h = 26 + alea() * 8;
-      L.push({ x, y: r * 30 + (alea() - 0.5) * 4, w, h, a: (alea() - 0.5) * 0.06, nx: 0.2 + alea() * 0.6, ny: 0.3 + alea() * 0.4 });
-      x += w + 2;
-    }
+// ───────────── missions ─────────────
+const vues = new Set();
+const ETAPES = [
+  ['Touche au moins 3 pièces du microscope pour découvrir leur nom.', () => vues.size >= 3],
+  ['Allume la lampe.', () => etat.lampe],
+  ["Onglet Matériel : place la lame d'épiderme d'oignon.", () => etat.lame === 'oignon' && !etat.casse],
+  ['Choisis le petit objectif rouge x4.', () => etat.obj === 4],
+  ["Regarde dans l'oculaire et tourne la vis macro jusqu'à une image nette (x40).", () => mode === 'oeil' && etat.obj === 4 && estNet()],
+  ["Passe à l'objectif x10 et règle avec la vis micro (x100).", () => mode === 'oeil' && etat.obj === 10 && estNet()],
+  ["Passe à l'objectif x40 : vis micro seulement ! (x400)", () => mode === 'oeil' && etat.obj === 40 && estNet()],
+  ['Touche le bouton « i » pour voir le schéma fléché.', () => etat.schemaVu],
+  ['Observe une autre lame du Matériel et rends-la nette.', () => etat.autreNet],
+  ['Lance une simulation animée (onglet Guide).', () => etat.animVue],
+];
+let etape = 0, fini = false, dernierNet = '';
+function majTout() {
+  const net = mode === 'oeil' && estNet();
+  if (net && etat.obj !== 40) etat.netPetit = true;
+  if (net && etat.lame !== 'oignon') etat.autreNet = true;
+  const cleNet = net ? etat.lame + etat.obj : '';
+  if (!enTour) {
+    const avant = etape;
+    while (etape < ETAPES.length && ETAPES[etape][1]()) { etape++; parle('etape:' + etape); if (navigator.vibrate) navigator.vibrate(40); }
+    if (etape > avant) {
+      if (etape < ETAPES.length) dire('microscope-mission-' + (etape + 1));
+      else if (!fini) { fini = true; dire('microscope-bravo'); setTimeout(() => $('bravo').classList.add('vu'), 900); parle('termine'); }
+    } else if (cleNet && cleNet !== dernierNet) dire('microscope-net-x' + etat.obj);
   }
-  return L; })();
-const caches = {};
-function imageNette(z) {             // l'image nette de chaque grossissement est dessinée une seule fois
-  if (caches[z]) return caches[z];
-  const o = document.createElement('canvas'); o.width = o.height = vue.width;
-  const g = o.getContext('2d'), W = o.width, c = W / 2;
-  g.fillStyle = '#fbf6e9'; g.fillRect(0, 0, W, W);
-  g.translate(c, c); g.scale(z, z); g.rotate(-0.12);
-  for (const k of cellules) {
-    g.save(); g.translate(k.x, k.y); g.rotate(k.a);
-    g.fillStyle = 'rgba(214,150,196,0.28)'; g.strokeStyle = 'rgba(122,52,112,0.75)'; g.lineWidth = 2.2 / Math.sqrt(z);
-    g.beginPath(); g.roundRect(0, -k.h / 2, k.w, k.h, 4); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(110,34,98,0.85)'; g.beginPath();
-    g.ellipse(k.w * k.nx, (k.ny - 0.5) * k.h, 5, 4, 0, 0, Math.PI * 2); g.fill();
-    if (z > 3) { g.fillStyle = 'rgba(60,10,60,0.9)'; g.beginPath(); g.arc(k.w * k.nx + 1, (k.ny - 0.5) * k.h, 1.3, 0, 7); g.fill(); }
-    g.restore();
-  }
-  return (caches[z] = o);
-}
-let cleVue = '';
-function dessineVue() {
-  const W = vue.width, c = W / 2, f = flou();
-  const cle = [etat.lampe, etat.lame, etat.obj].join();
-  if (cle !== cleVue) {
-    cleVue = cle;
-    if (!etat.lampe) { vg.fillStyle = '#000'; vg.fillRect(0, 0, W, W); }
-    else if (!etat.lame) { vg.fillStyle = '#fbf6e9'; vg.fillRect(0, 0, W, W); }
-    else vg.drawImage(imageNette({ 4: 0.55, 10: 1.35, 40: 5.2 }[etat.obj]), 0, 0);
-    if (etat.lampe) {
-      const g = vg.createRadialGradient(c, c, c * 0.55, c, c, c);     // vignettage de l'oculaire
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)');
-      vg.fillStyle = g; vg.fillRect(0, 0, W, W);
-    }
-  }
-  vue.style.filter = etat.lampe && etat.lame ? `blur(${(f * 16).toFixed(1)}px)` : 'none';   // flou fait par la carte graphique
-  const d = mise() - NET[etat.obj];
-  $('oLeg').textContent = !etat.lampe ? 'Tout est noir : allume la lampe.'
-    : !etat.lame ? 'La lumière passe, mais il n\'y a rien à voir : place la lame.'
-    : f > 0.35 ? (d < 0 ? 'Flou : monte la platine, tourne la vis macro vers la droite.' : 'Flou : tu es allé trop loin, tourne la vis macro un peu vers la gauche.')
-    : f > 0.12 ? 'Presque ! Affine doucement avec la vis micro.'
-    : etat.obj === 40 ? 'Net ! À x400, on voit même le nucléole, le petit point dans le noyau.'
-    : `Net ! Grossissement x${etat.obj * 10} (objectif x${etat.obj} × oculaire x10). Chaque brique rose est une cellule, le point foncé est son noyau.`;
+  dernierNet = cleNet;
+  $('mNum').textContent = Math.min(etape + 1, ETAPES.length);
+  $('mTxt').textContent = etape < ETAPES.length ? ETAPES[etape][0] : 'Missions réussies ! Explore librement.';
+  $('mBarre').style.width = (100 * etape / ETAPES.length) + '%';
+  $('grossi').textContent = `x${etat.obj} × x10 = x${etat.obj * 10}`;
+  sale = true;
+  if (mode === 'oeil') dessineVue();
 }
 
-// ───────────── animation ─────────────
+// ───────────── vue dans l'oculaire (dessins en micromètres) ─────────────
+const vue = $('vue'), vg = vue.getContext('2d'), W = vue.width;
+const CHAMP = { 4: 4500, 10: 1800, 40: 450 };          // diamètre du champ en µm (indice de champ 18 mm)
+const ECHELLE = g => W / CHAMP[g];                     // pixels par micromètre
+const maitre = {};
+function listeOignon() {
+  if (maitre.oignon) return maitre.oignon;
+  const L = [], r = alea(7);
+  for (let y = -2500; y < 2500; y += 52) { let x = -2700 + r() * 200;
+    while (x < 2700) { const w = 160 + r() * 160; L.push({ x, y: y + (r() - .5) * 6, w, h: 46 + r() * 8, a: (r() - .5) * .05, nx: .15 + r() * .7, ny: .3 + r() * .4 }); x += w + 2; } }
+  return (maitre.oignon = L);
+}
+function listeElodee() {
+  if (maitre.elodee) return maitre.elodee;
+  const L = [], r = alea(11);
+  for (let y = -2400; y < 2400; y += 26) { let x = -2500 + r() * 60;
+    while (x < 2500) { const w = 55 + r() * 50; L.push({ x, y, w, h: 24, s: (r() * 1e6) | 0 }); x += w + 1.5; } }
+  return (maitre.elodee = L);
+}
+function listeJoue() {
+  if (maitre.joue) return maitre.joue;
+  const L = [], r = alea(23);
+  const place = (cx, cy) => { const n = 7 + (r() * 4 | 0), pts = [], R = 24 + r() * 10;
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r() * .3; pts.push([Math.cos(a) * R * (.75 + r() * .4), Math.sin(a) * R * (.75 + r() * .4)]); }
+    L.push({ x: cx, y: cy, pts, nx: (r() - .5) * 8, ny: (r() - .5) * 8, b: r() }); };
+  for (let i = 0; i < 1600; i++) place((r() - .5) * 4800, (r() - .5) * 4800);
+  for (let i = 0; i < 6; i++) place((r() - .5) * 200, (r() - .5) * 200);     // quelques cellules au centre
+  return (maitre.joue = L);
+}
+function listeDebris() {
+  if (maitre.debris) return maitre.debris;
+  const L = [], r = alea(31);
+  for (let i = 0; i < 900; i++) L.push({ x: (r() - .5) * 4800, y: (r() - .5) * 4800, t: 3 + r() * 16, c: r() < .5 ? 'rgba(90,130,60,.55)' : 'rgba(120,100,60,.45)' });
+  return (maitre.debris = L);
+}
+const caches = {};
+function imageNette(ech, g) {
+  const cle = ech + g; if (caches[cle]) return caches[cle];
+  const o = document.createElement('canvas'); o.width = o.height = W;
+  const c = o.getContext('2d'), s = ECHELLE(g), R = CHAMP[g] / 2 + 40, px = v => v / s;
+  const dans = (x, y, m) => Math.abs(x) < R + m && Math.abs(y) < R + m;
+  c.translate(W / 2, W / 2); c.scale(s, s);
+  if (ech === 'oignon') {
+    c.fillStyle = '#f7f0dc'; c.fillRect(-R, -R, 2 * R, 2 * R); c.rotate(-0.12);
+    for (const k of listeOignon()) { if (!dans(k.x + k.w / 2, k.y, k.w)) continue;
+      c.save(); c.translate(k.x, k.y); c.rotate(k.a);
+      c.fillStyle = 'rgba(226,182,98,0.30)'; c.strokeStyle = 'rgba(120,78,20,0.8)'; c.lineWidth = px(2.2);
+      c.beginPath(); c.rect(0, -k.h / 2, k.w, k.h); c.fill(); c.stroke();
+      c.fillStyle = 'rgba(112,64,14,0.85)'; c.beginPath(); c.ellipse(k.w * k.nx, (k.ny - .5) * k.h, 10, 8, 0, 0, 6.283); c.fill();
+      if (g === 40) { c.fillStyle = 'rgba(50,25,5,0.95)'; c.beginPath(); c.arc(k.w * k.nx + 2, (k.ny - .5) * k.h - 1, 2.6, 0, 6.283); c.fill();
+        c.strokeStyle = 'rgba(150,100,30,0.35)'; c.lineWidth = px(1); c.strokeRect(3, -k.h / 2 + 3, k.w - 6, k.h - 6); }
+      c.restore(); }
+  } else if (ech === 'elodee') {
+    c.fillStyle = '#e4efd8'; c.fillRect(-R, -R, 2 * R, 2 * R); c.rotate(0.35);
+    for (const k of listeElodee()) { if (!dans(k.x + k.w / 2, k.y, k.w)) continue;
+      c.fillStyle = g === 4 ? 'rgba(70,150,60,0.65)' : 'rgba(190,225,160,0.35)'; c.fillRect(k.x, k.y - 12, k.w, 24);
+      c.strokeStyle = 'rgba(50,85,35,0.75)'; c.lineWidth = px(g === 4 ? 1 : 1.6); c.strokeRect(k.x, k.y - 12, k.w, 24);
+      if (g === 4) continue;
+      const r = alea(k.s), n = Math.round(k.w / 3.2);
+      c.fillStyle = '#2f8a2f';
+      for (let i = 0; i < n; i++) {             // chloroplastes le long des parois (la vacuole occupe le centre)
+        const t = r(), cote = r() < .5 ? -1 : 1, bord = r() < .8;
+        const x = bord ? k.x + 4 + t * (k.w - 8) : k.x + (r() < .5 ? 4 : k.w - 4), y = bord ? k.y + cote * 8.5 : k.y + (r() - .5) * 14;
+        c.beginPath(); c.ellipse(x, y, 3, 2.1, r() * 3, 0, 6.283); c.fill(); }
+    }
+  } else if (ech === 'joue') {
+    c.fillStyle = '#eef2fb'; c.fillRect(-R, -R, 2 * R, 2 * R);
+    for (const k of listeJoue()) { if (!dans(k.x, k.y, 40)) continue;
+      c.save(); c.translate(k.x, k.y); c.beginPath(); k.pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
+      c.fillStyle = `rgba(95,125,210,${0.16 + k.b * 0.1})`; c.fill(); c.strokeStyle = 'rgba(40,70,170,0.6)'; c.lineWidth = px(1.3); c.stroke();
+      c.fillStyle = 'rgba(30,40,140,0.85)'; c.beginPath(); c.ellipse(k.nx, k.ny, 4.5, 3.8, 0, 0, 6.283); c.fill();
+      c.restore(); }
+    if (g === 40) { const r = alea(3); c.fillStyle = 'rgba(30,40,120,.7)'; for (let i = 0; i < 400; i++) { c.beginPath(); c.arc((r() - .5) * 460, (r() - .5) * 460, .6, 0, 6.283); c.fill(); } }
+  } else if (ech === 'sang') {
+    c.fillStyle = '#f6e8ea'; c.fillRect(-R, -R, 2 * R, 2 * R);
+    if (g === 4) { const r = alea(9); c.fillStyle = 'rgba(205,90,110,0.5)'; for (let i = 0; i < 60000; i++) c.fillRect((r() - .5) * 2 * R, (r() - .5) * 2 * R, 6, 6); }
+    else {
+      const T = 50, n = Math.ceil(R / T);
+      for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {        // grille : mêmes globules à x100 et x400
+        const r = alea((i + 500) * 1009 + (j + 500) * 31 + 1);
+        for (let k = 0; k < 22; k++) { const x = (i + r()) * T, y = (j + r()) * T;
+          c.fillStyle = 'rgba(208,88,108,0.8)'; c.beginPath(); c.arc(x, y, 3.75, 0, 6.283); c.fill();
+          if (g === 40) { c.fillStyle = 'rgba(248,205,210,0.75)'; c.beginPath(); c.arc(x, y, 1.5, 0, 6.283); c.fill(); } }
+        if (g === 40 && r() < .5) { c.fillStyle = 'rgba(110,50,140,.8)'; c.beginPath(); c.arc((i + r()) * T, (j + r()) * T, 1.2, 0, 6.283); c.fill(); }
+      }
+      const GB = [[18, -24, 0], [-110, 85, 1], [150, 130, 0], [-620, -380, 0], [700, 260, 1], [-300, 600, 0], [420, -560, 0]];
+      for (const [x, y, lympho] of GB) {
+        c.fillStyle = 'rgba(214,196,232,0.95)'; c.beginPath(); c.arc(x, y, lympho ? 4.8 : 6.5, 0, 6.283); c.fill();
+        c.fillStyle = 'rgba(85,30,130,0.95)';
+        if (lympho) { c.beginPath(); c.arc(x, y, 3.9, 0, 6.283); c.fill(); }
+        else for (const [dx, dy] of [[-2.4, -1.4], [0.6, 1.6], [2.6, -1.2]]) { c.beginPath(); c.arc(x + dx, y + dy, 1.9, 0, 6.283); c.fill(); }
+      }
+    }
+  } else if (ech === 'paramecie') {
+    c.fillStyle = '#eaf4f2'; c.fillRect(-R, -R, 2 * R, 2 * R);
+    for (const k of listeDebris()) { if (!dans(k.x, k.y, 20)) continue; c.fillStyle = k.c; c.beginPath(); c.ellipse(k.x, k.y, k.t, k.t * .7, k.x, 0, 6.283); c.fill(); }
+  }
+  return (caches[cle] = o);
+}
+// paramécies vivantes (simulation simplifiée : vitesse réduite)
+const PARAM = [];
+{ const r = alea(41); for (let i = 0; i < 7; i++) PARAM.push({ x: (r() - .5) * 3000, y: (r() - .5) * 3000, a: r() * 6.28, v: 160 + r() * 140, L: 190 + r() * 80, ph: r() * 9 }); }
+PARAM.push({ lente: true, x: 0, y: 0, a: 0, v: 18, L: 230, ph: 0 });
+function bougeParam(dt) {
+  for (const p of PARAM) {
+    if (p.lente) { p.ph += dt; p.x = Math.cos(p.ph * .08) * 90; p.y = Math.sin(p.ph * .08) * 60; p.a = p.ph * .08 + 1.57; continue; }
+    p.ph += dt; p.a += Math.sin(p.ph * .7) * dt * .5;
+    p.x += Math.cos(p.a) * p.v * dt; p.y += Math.sin(p.a) * p.v * dt;
+    if (Math.abs(p.x) > 2400) p.x = -Math.sign(p.x) * 2400; if (Math.abs(p.y) > 2400) p.y = -Math.sign(p.y) * 2400;
+  }
+}
+function dessineParam(c, p, s, t) {
+  const a = p.L / 2, b = p.L * 0.17, px = v => v / s;
+  c.save(); c.translate(p.x, p.y); c.rotate(p.a);
+  const sq = 1 - 0.12 * Math.abs(Math.sin(t * 2 + p.ph));     // rotation sur elle-même (vue de profil)
+  c.scale(1, sq);
+  const bord = th => [Math.cos(th) * a, Math.sin(th) * b * (0.86 + 0.14 * Math.cos(th))];
+  c.beginPath(); for (let i = 0; i <= 48; i++) { const [x, y] = bord(i / 48 * 6.283); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+  c.fillStyle = 'rgba(200,215,190,0.55)'; c.fill(); c.strokeStyle = 'rgba(70,90,70,0.85)'; c.lineWidth = px(1.6); c.stroke();
+  if (s >= 0.5) { c.strokeStyle = 'rgba(80,100,80,0.5)'; c.lineWidth = px(0.8); c.beginPath();    // cils qui battent
+    for (let i = 0; i < 90; i++) { const th = i / 90 * 6.283, [x, y] = bord(th), n = Math.hypot(x / a, y / b) || 1, ox = x / a / n, oy = y / b / n, w = Math.sin(t * 14 - i * .6) * .5;
+      c.moveTo(x, y); c.lineTo(x + (ox + oy * w) * 9, y + (oy - ox * w) * 9); } c.stroke(); }
+  c.strokeStyle = 'rgba(70,90,70,0.6)'; c.lineWidth = px(1.2); c.beginPath(); c.moveTo(a * .55, -b * .7); c.quadraticCurveTo(a * .1, -b * .1, -a * .05, b * .05); c.stroke();
+  c.fillStyle = 'rgba(120,110,150,0.55)'; c.beginPath(); c.ellipse(-a * .05, 0, a * .2, b * .42, 0, 0, 6.283); c.fill();
+  c.fillStyle = 'rgba(80,60,120,0.7)'; c.beginPath(); c.arc(a * .12, b * .3, b * .1, 0, 6.283); c.fill();
+  const r = alea(7 + (p.L | 0)); c.fillStyle = 'rgba(160,120,70,0.5)';
+  for (let i = 0; i < 6; i++) { c.beginPath(); c.arc((r() - .5) * a * 1.2, (r() - .5) * b, b * (.1 + r() * .1), 0, 6.283); c.fill(); }
+  for (const k of [-1, 1]) { const pul = 0.5 + 0.5 * Math.sin(t * 2.5 + k + p.ph), x = k * a * .55;
+    c.fillStyle = 'rgba(230,245,250,0.9)'; c.beginPath(); c.arc(x, -b * .2, b * (.12 + .14 * pul), 0, 6.283); c.fill();
+    c.strokeStyle = 'rgba(150,190,210,0.7)'; c.lineWidth = px(1); c.beginPath();
+    for (let j = 0; j < 6; j++) { const an = j / 6 * 6.283; c.moveTo(x, -b * .2); c.lineTo(x + Math.cos(an) * b * .4 * (1.2 - pul * .5), -b * .2 + Math.sin(an) * b * .4 * (1.2 - pul * .5)); } c.stroke(); }
+  c.restore();
+}
+function vignette() {
+  const g = vg.createRadialGradient(W / 2, W / 2, W * .28, W / 2, W / 2, W / 2);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); vg.fillStyle = g; vg.fillRect(0, 0, W, W);
+}
+let cleVue = '', tParam = 0;
+function dessineVue() {
+  const anime = etat.lampe && etat.lame === 'paramecie' && !etat.casse;
+  const cle = [etat.lampe, etat.lame, etat.casse, etat.obj].join();
+  if (cle !== cleVue || anime) {
+    cleVue = cle;
+    vg.setTransform(1, 0, 0, 1, 0, 0);
+    if (!etat.lampe) { vg.fillStyle = '#000'; vg.fillRect(0, 0, W, W); }
+    else if (!etat.lame) { vg.fillStyle = '#fbf8ee'; vg.fillRect(0, 0, W, W); vignette(); }
+    else {
+      vg.drawImage(imageNette(etat.lame, etat.obj), 0, 0);
+      if (anime) { const s = ECHELLE(etat.obj); vg.save(); vg.translate(W / 2, W / 2); vg.scale(s, s);
+        for (const p of PARAM) if (Math.abs(p.x) < CHAMP[etat.obj] / 2 + p.L && Math.abs(p.y) < CHAMP[etat.obj] / 2 + p.L) dessineParam(vg, p, s, tParam);
+        vg.restore(); }
+      if (etat.casse) { const r = alea(13); vg.fillStyle = 'rgba(200,200,200,.35)'; vg.fillRect(0, 0, W, W); vg.strokeStyle = 'rgba(30,30,30,.85)'; vg.lineWidth = 3;
+        for (let i = 0; i < 14; i++) { vg.beginPath(); let x = W * (.3 + r() * .4), y = W * (.3 + r() * .4); vg.moveTo(x, y);
+          for (let j = 0; j < 5; j++) { x += (r() - .5) * 260; y += (r() - .5) * 260; vg.lineTo(x, y); } vg.stroke(); } }
+      vignette();
+      vg.font = '600 22px system-ui, sans-serif'; vg.fillStyle = 'rgba(0,0,0,.45)'; vg.textAlign = 'center'; vg.fillText('simulation simplifiée', W / 2, W - 70);
+    }
+  }
+  const f = flou(), taille = vue.clientWidth || 300;
+  vue.style.filter = etat.lampe && etat.lame && !etat.casse ? `blur(${(f * taille * 0.045).toFixed(1)}px)` : 'none';
+  const d = mise() - NET[etat.obj], tot = etat.obj * 10;
+  $('oLeg').textContent = mode !== 'oeil' ? "Touche « Regarder dans l'oculaire » pour observer. Commence toujours par l'objectif x4."
+    : !etat.lampe ? 'Tout est noir : allume la lampe.'
+    : !etat.lame ? "La lumière passe, mais il n'y a rien à voir : place une lame (onglet Matériel)."
+    : etat.casse ? 'Lame cassée ! Prends une lame neuve dans le Matériel.'
+    : f > 0.35 ? (etat.obj === 40 ? 'Flou : à x400, règle seulement avec la vis micro.' : d < 0 ? 'Flou : monte la platine avec la vis macro.' : 'Flou : tu es allé trop loin, redescends un peu la vis macro.')
+    : f > 0.12 ? 'Presque ! Affine doucement avec la vis micro.'
+    : `Net ! Grossissement x${tot}. Touche le bouton « i » sur l'image pour voir le schéma fléché.`;
+}
+function tailleVue() {
+  const t = Math.min(zone.clientHeight - 16, zone.clientWidth - 16);
+  vue.style.width = vue.style.height = t + 'px';
+}
+
+// ───────────── schémas fléchés (SVG) ─────────────
+const SCH = {
+  oignon: { titre: "Cellule d'épiderme d'oignon (cellule végétale)", dessin: `
+    <rect x="130" y="82" width="140" height="96" rx="5" fill="#f3dca0" stroke="#8a5a1a" stroke-width="6"/>
+    <rect x="135" y="87" width="130" height="86" rx="3" fill="none" stroke="#c07a2a" stroke-width="1.5"/>
+    <rect x="168" y="96" width="90" height="68" rx="14" fill="#fcf5e2" stroke="#d8b060" stroke-width="1"/>
+    <circle cx="151" cy="128" r="12" fill="#9a6420"/><circle cx="153" cy="126" r="3.5" fill="#3a1d05"/>`,
+    parts: [['Paroi', 'Enveloppe rigide en cellulose qui protège la cellule végétale et lui donne sa forme.', 'g', 40, 131, 100],
+      ['Membrane', 'Fine enveloppe collée contre la paroi qui contrôle ce qui entre et sort de la cellule.', 'g', 150, 136, 168],
+      ['Noyau', "Contient l'information génétique (ADN) et dirige la vie de la cellule.", 'g', 215, 145, 136],
+      ['Nucléole', 'Petite zone dense du noyau qui fabrique les ribosomes.', 'd', 40, 154, 125],
+      ['Cytoplasme', 'Milieu gélatineux où se déroulent les activités de la cellule.', 'd', 120, 262, 130],
+      ['Vacuole', "Grande poche remplie d'eau et de substances dissoutes qui maintient la cellule gonflée.", 'd', 210, 220, 150]] },
+  elodee: { titre: "Cellule de feuille d'élodée (cellule végétale)", dessin: `
+    <rect x="130" y="82" width="140" height="96" rx="5" fill="#cfe6b8" stroke="#3f6a26" stroke-width="6"/>
+    <rect x="135" y="87" width="130" height="86" rx="3" fill="none" stroke="#6a9a40" stroke-width="1.5"/>
+    <rect x="150" y="100" width="100" height="60" rx="14" fill="#eef7e6" stroke="#9cc080" stroke-width="1"/>
+    ${[[146, 95], [170, 93], [196, 94], [222, 93], [248, 95], [258, 120], [258, 145], [246, 166], [220, 167], [194, 166], [168, 167], [143, 150]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="3.6" fill="#2f8a2f"/>`).join('')}
+    <circle cx="143" cy="122" r="8" fill="#8aa070" stroke="#4a6030"/>`,
+    parts: [['Paroi', 'Enveloppe rigide en cellulose qui protège la cellule et lui donne sa forme.', 'g', 40, 131, 100],
+      ['Membrane', 'Fine enveloppe qui contrôle les échanges entre la cellule et son milieu.', 'g', 120, 136, 140],
+      ['Noyau', "Contient l'information génétique ; chez l'élodée, il est souvent caché par les chloroplastes.", 'g', 215, 143, 124],
+      ['Chloroplaste', "Fait la photosynthèse : il fabrique des sucres grâce à la lumière et rejette du dioxygène.", 'd', 40, 222, 93],
+      ['Cytoplasme', 'Milieu où baignent les chloroplastes ; il circule le long des parois (cyclose).', 'd', 120, 262, 133],
+      ['Vacuole', "Grande poche remplie d'eau au centre de la cellule.", 'd', 210, 210, 140]] },
+  joue: { titre: 'Cellule de la joue (cellule animale)', dessin: `
+    <path d="M150 110 L185 80 L235 88 L268 120 L260 165 L222 190 L170 182 L140 150 Z" fill="#d6dff6" stroke="#3a55b0" stroke-width="2"/>
+    <ellipse cx="205" cy="135" rx="15" ry="12" fill="#2a3a9a"/>`,
+    parts: [['Membrane', "Seule enveloppe de la cellule animale (pas de paroi) : elle contrôle les échanges.", 'g', 70, 146, 113],
+      ['Cytoplasme', 'Milieu gélatineux où se déroulent les activités de la cellule.', 'd', 70, 240, 140],
+      ['Noyau', "Contient l'information génétique (ADN) et dirige la cellule ; le bleu de méthylène le colore.", 'd', 200, 210, 140]] },
+  sang: { titre: 'Frottis sanguin', dessin: `
+    <rect x="125" y="50" width="150" height="180" rx="10" fill="#f6e8ea"/>
+    ${[[160, 85], [230, 80], [150, 150], [245, 200], [175, 205]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="18" fill="#d0586c"/><circle cx="${x}" cy="${y}" r="7" fill="#f6c6ce"/>`).join('')}
+    <circle cx="225" cy="140" r="26" fill="#d9c6ea"/><circle cx="214" cy="133" r="8" fill="#55207f"/><circle cx="227" cy="147" r="8" fill="#55207f"/><circle cx="236" cy="132" r="7" fill="#55207f"/>
+    <circle cx="195" cy="110" r="3" fill="#7a3a9a"/><circle cx="200" cy="180" r="3" fill="#7a3a9a"/>`,
+    parts: [['Globule rouge', "Sans noyau chez les mammifères ; grâce à l'hémoglobine, il transporte le dioxygène.", 'g', 70, 150, 150],
+      ['Plaquette', 'Petit fragment de cellule qui aide le sang à coaguler quand on se blesse.', 'g', 200, 195, 110],
+      ['Plasma', 'Partie liquide du sang qui transporte nutriments, déchets et hormones.', 'g', 245, 135, 225],
+      ['Globule blanc', "Défend l'organisme contre les microbes.", 'd', 70, 240, 125],
+      ['Noyau', 'Le noyau du globule blanc, découpé en lobes, coloré en violet.', 'd', 200, 228, 148]] },
+  paramecie: { titre: "Paramécie (être vivant d'une seule cellule)", dessin: `
+    <path d="M110 140 C110 105 170 95 210 98 C260 100 292 118 292 140 C292 165 255 182 205 182 C160 182 110 175 110 140 Z" fill="#d6e2cc" stroke="#46604a" stroke-width="2"/>
+    ${Array.from({ length: 46 }, (_, i) => { const a = i / 46 * 6.283, x = 201 + Math.cos(a) * 91, y = 140 + Math.sin(a) * 42; return `<line x1="${x}" y1="${y}" x2="${(x + Math.cos(a) * 7).toFixed(1)}" y2="${(y + Math.sin(a) * 7).toFixed(1)}" stroke="#46604a" stroke-width="1"/>`; }).join('')}
+    <path d="M250 112 Q225 128 205 142" fill="none" stroke="#46604a" stroke-width="2.5"/>
+    <ellipse cx="190" cy="142" rx="22" ry="13" fill="#8a7ab0"/><circle cx="212" cy="154" r="4" fill="#4a2a80"/>
+    <circle cx="165" cy="160" r="7" fill="#c8a070"/><circle cx="230" cy="160" r="6" fill="#c8a070"/>
+    <circle cx="140" cy="128" r="8" fill="#eaf7fc" stroke="#7ab0c8"/><circle cx="262" cy="128" r="8" fill="#eaf7fc" stroke="#7ab0c8"/>`,
+    parts: [['Cils', "Ils battent comme des rames : la paramécie nage et pousse la nourriture vers sa bouche.", 'g', 40, 120, 115],
+      ['Vacuole pulsatile', "Elle se remplit puis se vide pour rejeter l'eau qui entre en trop dans la cellule.", 'g', 110, 140, 128],
+      ['Vacuole digestive', 'Petite poche où sont digérés les aliments avalés (bactéries).', 'g', 190, 165, 160],
+      ['Membrane', 'Enveloppe souple qui délimite la cellule.', 'g', 250, 150, 178],
+      ['Sillon buccal', 'Rigole qui conduit les aliments jusqu\'à la bouche cellulaire.', 'd', 40, 240, 120],
+      ['Macronoyau', 'Gros noyau qui dirige le fonctionnement quotidien de la cellule.', 'd', 110, 205, 142],
+      ['Micronoyau', 'Petit noyau qui sert à la reproduction sexuée (conjugaison).', 'd', 190, 214, 155],
+      ['Cytoplasme', 'Milieu intérieur où se trouvent les vacuoles et les noyaux.', 'd', 250, 250, 150]] },
+};
+function ouvrirSchema(ech) {
+  const S = SCH[ech]; if (!S) return;
+  let fl = '';
+  for (const [nom, , cote, ly, px, py] of S.parts) {
+    const xt = cote === 'g' ? 6 : 394, x0 = cote === 'g' ? 108 : 292;
+    fl += `<text x="${xt}" y="${ly + 4}" text-anchor="${cote === 'g' ? 'start' : 'end'}" font-size="13" font-weight="800" fill="#0E3B2E">${nom}</text>`;
+    fl += `<line x1="${x0}" y1="${ly}" x2="${px}" y2="${py}" stroke="#0E3B2E" stroke-width="1.4" marker-end="url(#fl)"/>`;
+  }
+  $('schemaSvg').innerHTML = `<svg viewBox="0 0 400 270" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Roboto,sans-serif">
+    <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0E3B2E"/></marker></defs>
+    ${S.dessin}${fl}<text x="200" y="262" text-anchor="middle" font-size="10" fill="#557">Schéma simplifié, pas à l'échelle</text></svg>`;
+  $('schemaListe').innerHTML = S.parts.map(([n, r]) => `<div><b>${n}</b> — ${r}</div>`).join('');
+  $('sTitre').textContent = S.titre; $('schema').classList.add('vu'); $('schema').dataset.e = ech;
+  etat.schemaVu = true; majTout();
+  return dire('microscope-schema-' + ech);
+}
+function demanderSchema() {
+  if (!etat.lame || !etat.lampe || etat.casse) { erreur('schema'); return; }
+  ouvrirSchema(etat.lame);
+}
+$('bInfoVue').onclick = demanderSchema;
+$('bSchema').onclick = demanderSchema;
+$('sEcouter').onclick = () => dire('microscope-schema-' + $('schema').dataset.e);
+$('sFermer').onclick = () => { $('schema').classList.remove('vu'); majTout(); };
+
+// ───────────── simulations animées de la vie cellulaire ─────────────
+const ANIMS = {
+  mitose: { titre: 'Mitose — cellule de pointe de racine d\'oignon', dur: 66, intro: 'microscope-mitose-intro',
+    phases: [['Interphase', 'interphase', 0], ['Prophase', 'prophase', .14], ['Métaphase', 'metaphase', .31], ['Anaphase', 'anaphase', .47],
+      ['Télophase', 'telophase', .63], ['Cytokinèse', 'cytokinese', .8]] },
+  embryon: { titre: "Formation de l'embryon humain (premiers jours)", dur: 80, intro: 'microscope-embryon-intro',
+    phases: [['Fécondation', 'fecondation', 0], ['Zygote', 'zygote', .17], ['2 cellules (≈ 30 h)', 'deux', .28], ['4 cellules (≈ jour 2)', 'quatre', .41],
+      ['8 cellules (≈ jour 3)', 'huit', .53], ['Morula (jour 3–4)', 'morula', .65], ['Blastocyste (≈ jour 5)', 'blastocyste', .79]] },
+};
+const anim = { type: null, t: 0, joue: false, phase: -1, retour: '3d' };
+function phaseDe(A, t) { let i = 0; A.phases.forEach((p, k) => { if (t >= p[2]) i = k; }); return i; }
+function locale(A, t) { const i = phaseDe(A, t), d = A.phases[i][2], f = i + 1 < A.phases.length ? A.phases[i + 1][2] : 1; return [i, Math.min(1, (t - d) / (f - d))]; }
+async function lancerAnim(type) {
+  if (enTour) arreterTour();
+  anim.retour = mode === 'anim' ? anim.retour : mode; anim.type = type; anim.t = 0; anim.phase = -1; anim.joue = false;
+  setMode('anim'); onglet('guide'); $('animCtrl').classList.add('vu'); $('aTitre').textContent = ANIMS[type].titre;
+  $('aJouer').textContent = 'Pause'; majAnim(true); etat.animVue = true; majTout();
+  $('contenu').scrollTop = 0;
+  const jeton = type + Math.random(); anim.jeton = jeton;
+  await dire(ANIMS[type].intro);
+  if (anim.jeton === jeton && anim.type === type) { anim.joue = true; anim.phase = -1; }
+}
+function fermerAnim() { anim.type = null; anim.joue = false; $('animCtrl').classList.remove('vu'); taire(); setMode(anim.retour === 'oeil' ? 'oeil' : '3d'); }
+$('bMitose').onclick = () => lancerAnim('mitose');
+$('bEmbryon').onclick = () => lancerAnim('embryon');
+$('aFermer').onclick = fermerAnim;
+$('aJouer').onclick = () => { if (!anim.type) return; if (anim.t >= 1) { anim.t = 0; anim.phase = -1; } anim.joue = !anim.joue; $('aJouer').textContent = anim.joue ? 'Pause' : 'Lecture'; if (!anim.joue) taire(); };
+let minuGlisse;
+$('aTemps').oninput = e => { anim.t = +e.target.value / 1000; majAnim(false); clearTimeout(minuGlisse);
+  minuGlisse = setTimeout(() => { anim.phase = -1; majAnim(true); }, 350); };
+function majAnim(parler) {
+  const A = ANIMS[anim.type]; if (!A) return;
+  const i = phaseDe(A, anim.t);
+  if (i !== anim.phase && parler) { anim.phase = i; const id = 'microscope-' + anim.type + '-' + A.phases[i][1];
+    $('aPhase').textContent = A.phases[i][0]; $('aTexte').textContent = VOIX[id]; if (anim.joue || anim.t > 0) dire(id); }
+  else if (!parler) { $('aPhase').textContent = A.phases[i][0]; $('aTexte').textContent = VOIX['microscope-' + anim.type + '-' + A.phases[i][1]]; }
+  $('aTemps').value = Math.round(anim.t * 1000);
+  vue.style.filter = 'none';
+  if (anim.type === 'mitose') dessineMitose(vg, anim.t); else dessineEmbryon(vg, anim.t);
+}
+function cadreAnim(c, titre, fond) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = fond; c.fillRect(0, 0, W, W);
+}
+function legendeAnim(c, titre) {
+  const g = c.createRadialGradient(W / 2, W / 2, W * .32, W / 2, W / 2, W / 2);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.45)'); c.fillStyle = g; c.fillRect(0, 0, W, W);
+  c.textAlign = 'center'; c.fillStyle = 'rgba(14,59,46,.9)'; c.beginPath(); c.roundRect(W / 2 - 210, 92, 420, 64, 32); c.fill();
+  c.fillStyle = '#fff'; c.font = '800 36px system-ui, sans-serif'; c.fillText(titre, W / 2, 137);
+  c.fillStyle = 'rgba(0,0,0,.55)'; c.font = '600 22px system-ui, sans-serif'; c.fillText('simulation simplifiée', W / 2, W - 70);
+}
+// ---- mitose ----
+const CHR = (() => { const r = alea(77), L = [];
+  for (let i = 0; i < 16; i++) { const an = r() * 6.28, d = Math.sqrt(r()) * 80;
+    L.push({ L: 30 + r() * 22, px: 450 + Math.cos(an) * d, py: 450 + Math.sin(an) * d, pa: r() * 3.14, my: 292 + i * 20.5, mx: 450 + (r() - .5) * 10, ma: 1.57 + (r() - .5) * .5,
+      col: `hsl(${325 + r() * 20},55%,${26 + r() * 10}%)` }); }
+  return L; })();
+const GRAINS = (() => { const r = alea(5), L = []; for (let i = 0; i < 260; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 98; L.push([Math.cos(a) * d, Math.sin(a) * d, r() * 3.14]); } return L; })();
+function segment(c, x, y, a, L, lw, col) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath();
+  c.moveTo(x - Math.cos(a) * L / 2, y - Math.sin(a) * L / 2); c.lineTo(x + Math.cos(a) * L / 2, y + Math.sin(a) * L / 2); c.stroke(); }
+function noyau(c, x, y, r, alpha, grains, nucl) {
+  c.globalAlpha = alpha; c.fillStyle = '#e8d6bd'; c.strokeStyle = '#8a6a4a'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); c.stroke();
+  c.fillStyle = '#8a4a6a'; const k = r / 105;
+  if (grains > 0) for (const [gx, gy, ga] of GRAINS) { c.globalAlpha = alpha * grains; c.save(); c.translate(x + gx * k, y + gy * k); c.rotate(ga); c.fillRect(-4, -1.2, 8, 2.4); c.restore(); }
+  if (nucl > 0) { c.globalAlpha = alpha * nucl; c.fillStyle = '#5a2040'; c.beginPath(); c.arc(x + 18 * k, y - 22 * k, 20 * k, 0, 6.283); c.fill(); }
+  c.globalAlpha = 1;
+}
+function dessineMitose(c, t) {
+  const [i, p] = locale(ANIMS.mitose, t), ph = ANIMS.mitose.phases[i][1];
+  cadreAnim(c, '', '#e6dcc0');
+  c.strokeStyle = '#9a8a5a'; c.lineWidth = 6;                 // cellules voisines du méristème
+  for (const [x, y] of [[-410, 250], [730, 250], [-120, -150], [460, 650], [460, -150], [-120, 650]]) { c.fillStyle = '#efe6cc'; c.fillRect(x, y, 580, 400); c.strokeRect(x, y, 580, 400); }
+  c.fillStyle = '#f5edd5'; c.fillRect(170, 250, 560, 400); c.strokeStyle = '#7a6a3a'; c.lineWidth = 9; c.strokeRect(170, 250, 560, 400);
+  const fuseau = (alpha, cibles) => { c.globalAlpha = alpha; c.strokeStyle = '#3d6e8a'; c.lineWidth = 1.6;
+    for (const [px, py] of [[215, 450], [685, 450]]) for (let k = -6; k <= 6; k++) { c.beginPath(); c.moveTo(px, py + k * 6); c.lineTo(450, py + k * 26); c.stroke(); }
+    if (cibles) for (const [x, y, pole] of cibles) { c.beginPath(); c.moveTo(pole, 450 + (y - 450) * .3); c.lineTo(x, y); c.stroke(); }
+    c.globalAlpha = 1; };
+  const chromosome = (x, y, a, L, lw, col, ecart) => { const ox = -Math.sin(a) * ecart, oy = Math.cos(a) * ecart;
+    segment(c, x + ox, y + oy, a, L, lw, col); segment(c, x - ox, y - oy, a, L, lw, col); c.fillStyle = '#3a0a28'; c.beginPath(); c.arc(x, y, lw * .55, 0, 6.283); c.fill(); };
+  if (ph === 'interphase') noyau(c, 450, 450, 105 + p * 5, 1, 1, 1);
+  else if (ph === 'prophase') {
+    noyau(c, 450, 450, 110, p < .6 ? 1 : 1 - (p - .6) / .4, 1 - p, 1 - Math.min(1, p * 2));
+    if (p > .5) fuseau((p - .5) * 1.2);
+    for (const k of CHR) { c.globalAlpha = Math.min(1, p * 1.6); chromosome(k.px, k.py, k.pa, k.L * (1.5 - p * .5), 2 + p * 5, k.col, 2 + p * 2); }
+    c.globalAlpha = 1;
+  } else if (ph === 'metaphase') {
+    const e = lisse(Math.min(1, p / .6)), cibles = [];
+    for (const k of CHR) { const x = k.px + (k.mx - k.px) * e, y = k.py + (k.my - k.py) * e; cibles.push([x, y, 215], [x, y, 685]); }
+    fuseau(.6, e > .5 ? cibles : null);
+    for (const k of CHR) chromosome(k.px + (k.mx - k.px) * e, k.py + (k.my - k.py) * e, k.pa + (k.ma - k.pa) * e, k.L, 7, k.col, 4);
+    if (p > .6) { c.setLineDash([10, 10]); c.strokeStyle = 'rgba(14,59,46,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(450, 270); c.lineTo(450, 630); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#0E3B2E'; c.font = '700 22px system-ui'; c.textAlign = 'center'; c.fillText('plaque équatoriale', 450, 690); }
+  } else if (ph === 'anaphase' || ph === 'telophase' || ph === 'cytokinese') {
+    const e = ph === 'anaphase' ? lisse(p) : 1, tel = ph === 'anaphase' ? 0 : ph === 'telophase' ? p : 1, cibles = [];
+    for (const k of CHR) for (const s of [-1, 1]) {
+      let cx = k.mx + s * (4 + e * 190), cy = k.my + (450 - k.my) * e * .35;
+      cx += (450 + s * 200 - cx) * tel * .5; cy += (450 - cy) * tel * .45;
+      cibles.push([cx, cy, s < 0 ? 215 : 685]);
+      c.globalAlpha = 1 - tel * .85;
+      const v = Math.min(1, e * 3) * .5, bx = -s * Math.sin(v) * k.L * .5, by = Math.cos(v) * k.L * .5;
+      c.strokeStyle = k.col; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx + bx, cy - by); c.lineTo(cx, cy); c.lineTo(cx + bx, cy + by); c.stroke();
+    }
+    c.globalAlpha = 1;
+    if (ph === 'anaphase') fuseau(.55, cibles); else if (ph === 'telophase') fuseau(.55 * (1 - p), null);
+    if (tel > 0) for (const s of [-1, 1]) noyau(c, 450 + s * 200, 450, 72, Math.min(1, tel * 1.5), Math.max(0, tel - .3), Math.max(0, (tel - .6) * 2.5));
+    if (ph === 'cytokinese') {
+      const h = 200 * lisse(Math.min(1, p / .75));
+      c.strokeStyle = '#7a6a3a'; c.lineWidth = 7; c.beginPath(); c.moveTo(450, 450 - h); c.lineTo(450, 450 + h); c.stroke();
+      c.fillStyle = '#a89060'; for (let k = 0; k < 6; k++) for (const sg of [-1, 1]) { c.beginPath(); c.arc(450 + (k % 2 ? 6 : -6), 450 + sg * (h + 6 + k * 4), 4, 0, 6.283); c.fill(); }
+      if (p > .8) { c.fillStyle = '#0E3B2E'; c.font = '700 22px system-ui'; c.textAlign = 'center'; c.fillText('2 cellules filles identiques (2n = 16)', 450, 700); }
+    }
+  }
+  legendeAnim(c, ANIMS.mitose.phases[i][0]);
+}
+// ---- embryon ----
+const STADES = (() => {
+  const S1 = [[0, 0, 270]], S2 = [[-125, 0, 175], [125, 0, 175]], S4 = [];
+  for (const [x] of S2) for (const sy of [-1, 1]) S4.push([x, sy * 100, 130]);
+  const S8 = []; for (const [x, y] of S4) { const a = Math.atan2(y, x); for (const d of [-.39, .39]) S8.push([Math.cos(a + d) * 165, Math.sin(a + d) * 165, 100]); }
+  const S16 = []; for (const [x, y] of S8) { const a = Math.atan2(y, x); S16.push([Math.cos(a) * 75, Math.sin(a) * 75, 78], [Math.cos(a) * 212, Math.sin(a) * 212, 80]); }
+  return [S1, S2, S4, S8, S16]; })();
+function cellule(c, x, y, r, noyauVu = true) {
+  const g = c.createRadialGradient(x - r * .3, y - r * .3, r * .1, x, y, r);
+  g.addColorStop(0, '#fbf0e4'); g.addColorStop(1, '#dcb89c'); c.fillStyle = g; c.strokeStyle = '#a07a5c'; c.lineWidth = 3;
+  c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); c.stroke();
+  if (noyauVu) { c.fillStyle = 'rgba(150,100,120,.45)'; c.beginPath(); c.arc(x, y, Math.max(6, r * .2), 0, 6.283); c.fill(); }
+}
+function divise(c, A, B, k) {        // chaque cellule de A donne deux cellules de B
+  const e = lisse(k), L = [];
+  B.forEach((b, j) => { const a = A[j >> 1]; L.push([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e]); });
+  L.sort((u, v) => u[2] - v[2] || u[1] - v[1]).reverse();
+  for (const [x, y, r] of L) cellule(c, 450 + x, 450 + y, r, k > .8 || k < .05);
+}
+function zone_pellucide(c, a = 1) {
+  c.globalAlpha = a; c.strokeStyle = 'rgba(215,205,170,.9)'; c.lineWidth = 34; c.beginPath(); c.arc(450, 450, 318, 0, 6.283); c.stroke(); c.globalAlpha = 1;
+}
+function etiquette(c, txt, x, y, tx, ty) {
+  c.strokeStyle = '#0E3B2E'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ty); c.lineTo(x, y); c.stroke();
+  c.font = '700 24px system-ui'; c.textAlign = 'center'; const w = c.measureText(txt).width + 16;
+  c.fillStyle = 'rgba(255,253,246,.85)'; c.fillRect(tx - w / 2, ty - 14, w, 30); c.fillStyle = '#0E3B2E'; c.fillText(txt, tx, ty + 8);
+}
+function spermato(c, x, y, a, t, alpha) {
+  c.globalAlpha = alpha; c.save(); c.translate(x, y); c.rotate(a);
+  c.strokeStyle = '#6a6a8a'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-14, 0);
+  for (let i = 1; i <= 24; i++) c.lineTo(-14 - i * 9, Math.sin(t * 12 - i * .5) * i * .5); c.stroke();
+  c.fillStyle = '#4a4a7a'; c.beginPath(); c.ellipse(0, 0, 15, 9, 0, 0, 6.283); c.fill(); c.restore(); c.globalAlpha = 1;
+}
+function dessineEmbryon(c, t) {
+  const [i, p] = locale(ANIMS.embryon, t), ph = ANIMS.embryon.phases[i][1], horl = t * 80;
+  cadreAnim(c, '', '#f3eee6');
+  if (ph === 'fecondation') {
+    c.globalAlpha = Math.max(0, 1 - p * 1.6); c.fillStyle = '#e8d8c0'; const r = alea(3);
+    for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; c.beginPath(); c.arc(450 + Math.cos(a) * (370 + r() * 30), 450 + Math.sin(a) * (370 + r() * 30), 22, 0, 6.283); c.fill(); }
+    c.globalAlpha = 1;
+    zone_pellucide(c); cellule(c, 450, 450, 272, false);
+    c.fillStyle = '#e6c8b0'; c.beginPath(); c.arc(450 + Math.cos(-.9) * 288, 450 + Math.sin(-.9) * 288, 20, 0, 6.283); c.fill();
+    const fus = Math.max(0, (p - .55) / .45);
+    const mx = 220 + 230 * lisse(fus), fx = 520 - 70 * lisse(fus);
+    if (p > .5) { c.fillStyle = 'rgba(120,90,160,.75)'; c.beginPath(); c.arc(mx, 450, 30, 0, 6.283); c.fill(); }
+    c.fillStyle = 'rgba(170,90,120,.75)'; c.beginPath(); c.arc(fx, 430 + 20 * lisse(fus), 34, 0, 6.283); c.fill();
+    for (let k = 0; k < 7; k++) {
+      const a = Math.PI + (k - 3) * .32, gagne = k === 3;
+      const d = gagne ? (p < .45 ? 720 - 400 * lisse(p / .45) : 320 - Math.min(1, (p - .45) / .1) * 110) : 720 - 380 * lisse(Math.min(1, p / .45));
+      const vis = gagne ? (p < .55 ? 1 : 0) : Math.max(0, 1 - Math.max(0, p - .55) * 3);
+      spermato(c, 450 + Math.cos(a) * d, 450 + Math.sin(a) * d, a + Math.PI, horl + k, vis);
+    }
+    if (p < .5) { etiquette(c, 'ovocyte', 560, 600, 600, 760); etiquette(c, 'zone pellucide', 690, 270, 620, 190); etiquette(c, 'spermatozoïde', 160, 430, 290, 250); }
+    else { etiquette(c, 'noyau du père', mx, 450, 320, 740); etiquette(c, 'noyau de la mère', fx, 430 + 20 * lisse(fus), 590, 790); }
+  } else if (ph === 'zygote') {
+    zone_pellucide(c); cellule(c, 450, 450, 272, false);
+    c.fillStyle = 'rgba(140,80,130,.7)'; c.beginPath(); c.arc(450, 450, 40, 0, 6.283); c.fill();
+    etiquette(c, 'zygote : 46 chromosomes', 470, 480, 450, 760);
+  } else {
+    zone_pellucide(c);
+    const idx = { deux: 1, quatre: 2, huit: 3, morula: 4 }[ph];
+    if (idx) divise(c, STADES[idx - 1], STADES[idx], Math.min(1, p / .4));
+    else {
+      const k = Math.min(1, p / .35);
+      c.globalAlpha = 1 - k; divise(c, STADES[3], STADES[4], 1); c.globalAlpha = k;
+      const cav = 0.6 + 0.4 * lisse(Math.min(1, p / .7));
+      c.fillStyle = 'rgba(200,225,240,.9)'; c.beginPath(); c.arc(450, 450, 290, 0, 6.283); c.fill();
+      c.strokeStyle = '#b08a70'; c.lineWidth = 3;
+      for (let j = 0; j < 26; j++) { const a0 = j / 26 * 6.283, a1 = (j + 1) / 26 * 6.283;
+        c.fillStyle = '#e8cbb2'; c.beginPath(); c.arc(450, 450, 292, a0, a1); c.arc(450, 450, 262, a1, a0, true); c.closePath(); c.fill(); c.stroke(); }
+      const r = alea(8);
+      for (let j = 0; j < 14; j++) { const a = -1.57 + (r() - .5) * 1.4, d = 180 + r() * 70 - (1 - cav) * 60; cellule(c, 450 + Math.cos(a) * d, 450 + Math.sin(a) * d, 38); }
+      c.globalAlpha = 1;
+      if (k >= 1) { etiquette(c, 'bouton embryonnaire', 450, 240, 450, 380); etiquette(c, 'trophoblaste', 690, 560, 620, 720); etiquette(c, 'blastocèle (cavité)', 420, 500, 330, 620);
+        if (p > .75) { c.fillStyle = '#0E3B2E'; c.font = '700 22px system-ui'; c.textAlign = 'center'; c.fillText('vers le jour 6–7 : implantation dans l\'utérus', 450, 800); } }
+    }
+  }
+  legendeAnim(c, ANIMS.embryon.phases[i][0]);
+}
+
+// ───────────── présentation à la voix ─────────────
+let tourId = 0;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+function anime(nom, vers, ms) {
+  return new Promise(res => { const de = etat[nom] * 1000, t0 = performance.now();
+    const pas = () => { const k = Math.min(1, (performance.now() - t0) / ms); setReg(nom, Math.round(de + (vers - de) * lisse(k))); k < 1 ? requestAnimationFrame(pas) : res(); };
+    pas(); });
+}
+function arreterTour() {
+  tourId++; enTour = false; taire(); $('schema').classList.remove('vu');
+  setLampe(false); setLame(null); setObj(10); setReg('macro', 350); setReg('micro', 500);
+  if (mode !== '3d') setMode('3d'); vueEnsemble(); $('bPres').textContent = '▶ Écouter la présentation'; majTout();
+}
+async function presentation() {
+  if (enTour) { arreterTour(); return; }
+  if (anim.type) fermerAnim();
+  const j = ++tourId, ok = () => j === tourId; enTour = true; $('bPres').textContent = '■ Arrêter la présentation';
+  setLampe(false); setLame(null); setObj(10); setReg('macro', 350); setReg('micro', 500);
+  if (mode !== '3d') setMode('3d');
+  const etapes = [
+    () => { vueEnsemble(); return dire('microscope-pres-1'); },
+    () => { zoomSur('oculaire', true); montrerPiece('oculaire', false); return dire('microscope-pres-2'); },
+    () => { zoomSur('revolver', true); montrerPiece('revolver', false); return dire('microscope-pres-3'); },
+    async () => { for (const g of [4, 10, 40]) { setObj(g); await pause(700); } setObj(10); return dire('microscope-pres-4'); },
+    () => { zoomSur('platine', true); montrerPiece('platine', false); return dire('microscope-pres-5'); },
+    async () => { zoomSur('macro', true); montrerPiece('macro', false); const p = dire('microscope-pres-6'); await anime('macro', 450, 1500); await anime('macro', 350, 1200); return p; },
+    () => { zoomSur('lampe', true); montrerPiece('lampe', false); return dire('microscope-pres-7'); },
+    async () => { const p = dire('microscope-pres-8'); await pause(1500); setLampe(true); await pause(1200); setLame('oignon'); return p; },
+    async () => { setObj(4); const p = dire('microscope-pres-9'); await pause(1200); setMode('oeil'); await anime('macro', 620, 3500); return p; },
+    () => dire('microscope-pres-10'),
+    async () => { setObj(10); const p = dire('microscope-pres-11'); await pause(800); await anime('micro', 700, 2500); return p; },
+    async () => { setObj(40); const p = dire('microscope-pres-12'); await pause(800); await anime('micro', 850, 2500); return p; },
+    async () => { await pause(1500); ouvrirSchema('oignon'); return dire('microscope-pres-13'); },
+    async () => { $('schema').classList.remove('vu'); setMode('3d'); vueEnsemble(); return dire('microscope-pres-14'); },
+  ];
+  for (const f of etapes) { if (!ok()) return; await f(); if (!ok()) return; await pause(350); }
+  if (ok()) { enTour = false; tourId++; setLampe(false); setLame(null); setObj(10); setReg('macro', 350); setReg('micro', 500); vueEnsemble();
+    $('bPres').textContent = '▶ Écouter la présentation'; majTout(); }
+}
+$('bPres').onclick = presentation;
+$('bStop').onclick = () => { if (enTour) arreterTour(); else taire(); };
+
+// ───────────── boucle ─────────────
 const horloge = new THREE.Clock();
 let premier = true;
 ctrl.addEventListener('change', () => { sale = true; });
+ctrl.addEventListener('start', () => { vol = null; focusActuel = null; });
+function taille() {
+  const w = zone.clientWidth, h = zone.clientHeight;
+  rendu.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); tailleVue(); sale = true;
+  if (mode === 'oeil') { cleVue = ''; dessineVue(); }
+}
 function boucle() {
   requestAnimationFrame(boucle);
   const dt = Math.min(horloge.getDelta(), 0.05);
-  if (etat.regarde && !premier) return;       // pendant l'observation, la 3D se repose
+  if (mode === 'oeil' && etat.lame === 'paramecie' && etat.lampe && !etat.casse) { tParam += dt; bougeParam(dt); dessineVue(); }
+  if (mode === 'anim' && anim.type) {
+    if (anim.joue) { anim.t = Math.min(1, anim.t + dt / ANIMS[anim.type].dur); if (anim.t >= 1) { anim.joue = false; $('aJouer').textContent = 'Revoir'; } majAnim(true); }
+  }
+  if (mode !== '3d' && !premier) return;            // la 3D se repose quand elle est cachée
+  if (vol) { const k = Math.min(1, (performance.now() - vol.t0) / vol.dur), e = lisse(k);
+    ctrl.target.lerpVectors(vol.c0, vol.c1, e); camera.position.lerpVectors(vol.p0, vol.p1, e); sale = true; if (k >= 1) vol = null; }
   ctrl.update();
   const avant = [revolver.rotation.y, lampeMat.emissiveIntensity];
   platine.position.y = 10.2 + mise() * 3.2;
   revolver.rotation.y += (cibleRev - revolver.rotation.y) * Math.min(1, dt * 8);
   for (const m of molettes) m.rotation.x = (m.userData.piece === 'macro' ? etat.macro * 18 : etat.micro * 30);
-  const on = etat.lampe ? 1 : 0;
-  lampeMat.emissiveIntensity += (on * 2.2 - lampeMat.emissiveIntensity) * Math.min(1, dt * 10);
+  lampeMat.emissiveIntensity += ((etat.lampe ? 2.2 : 0) - lampeMat.emissiveIntensity) * Math.min(1, dt * 10);
   lumiere.intensity = lampeMat.emissiveIntensity * 6;
   const yb = 2.95, yh = platine.position.y - 0.4;
   faisceau.scale.y = Math.max(0.1, yh - yb); faisceau.position.set(0, (yb + yh) / 2, 2.0);
@@ -406,8 +1167,13 @@ function boucle() {
   if (sale || bouge || premier) { rendu.render(scene, camera); sale = false; }
   if (premier) { premier = false; $('charge').remove(); parle('pret'); }
 }
-addEventListener('resize', () => { sale = true; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); rendu.setSize(innerWidth, innerHeight); });
-setObj(10); majMission(); boucle();
+addEventListener('resize', taille);
+if (window.ResizeObserver) new ResizeObserver(taille).observe(zone);
+construireMateriel(); taille(); setLampe(false); setLame(null); setObj(10); focusActuel = null; vol = null;
+camera.position.copy(VUE0.pos); ctrl.target.copy(VUE0.cible);
+setMode('3d'); majTout(); $('mTxt').textContent = ETAPES[0][0];
+dire('microscope-accueil');
+boucle();
 </script>
 <script>
   setTimeout(() => { const c = document.getElementById('charge');
