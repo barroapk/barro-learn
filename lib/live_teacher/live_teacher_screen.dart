@@ -12,6 +12,7 @@ import 'question.dart';
 import 'quiz.dart';
 import 'tableau.dart';
 import 'examen.dart';
+import 'catalogue.dart';
 
 const sceneAsset = 'assets/live_teacher/poulet-chair-scene-01.json';
 const demoAsset = 'assets/live_teacher/demo-gestes.json'; // APK de test seulement
@@ -42,7 +43,9 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   late Future<List<Lecon>> _lecons = _chargerLecons();
 
   Map<String, String> _etats = {};
-  String? _examen;
+  final Map<String, String> _examens = {};
+  String? _cat;
+  String? _parc;
   String? _leconId;
 
   /// Leçons publiées par l'usine ; sans réseau ni mémoire : la leçon pilote intégrée.
@@ -62,14 +65,17 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       for (final x in l)
         if (p.getString('lecon:etat:${x.id}') != null) x.id: p.getString('lecon:etat:${x.id}')!,
     };
-    _examen = p.getString(cleExamen('poulet-chair'));
+    _examens.clear();
+    for (final pa in l.map((x) => x.parcours).toSet()) {
+      final e = p.getString(cleExamen(pa));
+      if (e != null) _examens[pa] = e;
+    }
     _precharger(l);
     return l;
   }
 
   bool _prechargement = false;
   final Set<int> _ouverts = {};
-  static const _titresModules = {1: 'Préparer et démarrer', 2: 'Nourrir et faire grandir', 3: 'Santé, coûts et vente'};
 
   /// Pendant que l'élève regarde l'accueil, les deux prochaines leçons se téléchargent en silence.
   Future<void> _precharger(List<Lecon> l) async {
@@ -299,7 +305,18 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     final s = _scene;
     return Scaffold(
       backgroundColor: _vert,
-      body: SafeArea(child: s == null ? _accueil() : _cours(s)),
+      body: PopScope(
+        canPop: s == null && _cat == null && _parc == null,
+        onPopInvokedWithResult: (fait, _) {
+          if (fait) return;
+          if (_scene != null) {
+            _quitter();
+          } else {
+            _remonter();
+          }
+        },
+        child: SafeArea(child: s == null ? _accueil() : _cours(s)),
+      ),
     );
   }
 
@@ -336,20 +353,8 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
                       padding: EdgeInsets.all(48),
                       child: Center(child: CircularProgressIndicator(color: _or)),
                     )
-                  else ...[
-                    _carteContinuer(lecons),
-                    const SizedBox(height: 14),
-                    _bilan(lecons),
-                    const SizedBox(height: 26),
-                    const Text('TON PARCOURS',
-                        style: TextStyle(color: _or, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2.2)),
-                    const SizedBox(height: 4),
-                    const Text('Élevage de poulets de chair',
-                        style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 14),
-                    ..._modules(lecons),
-                    _carteExamen(lecons),
-                  ],
+                  else
+                    ..._contenu(lecons),
                 ],
               ),
             ),
@@ -420,7 +425,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
             title: const Text("Examen final (test)", style: TextStyle(color: Colors.white)),
             onTap: () {
               Navigator.pop(c);
-              _lecons.then(_passerExamen);
+              _lecons.then((l) => _passerExamen(l.where((x) => x.parcours == 'poulet-chair').toList()));
             },
           ),
         ]),
@@ -428,21 +433,21 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     );
   }
 
-  static const _titreParcours = 'Élevage de poulets de chair';
-
   Future<void> _passerExamen(List<Lecon> lecons) async {
+    if (lecons.isEmpty) return;
+    final pa = lecons.first.parcours;
     await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => EcranExamen(lecons: lecons, parcours: 'poulet-chair', titreParcours: _titreParcours)));
+        builder: (_) => EcranExamen(lecons: lecons, parcours: pa, titreParcours: titreParcours(pa))));
     if (mounted) setState(() => _lecons = _chargerLecons());
   }
 
-  void _voirAttestation() {
-    final x = (_examen ?? '').split('|');
+  void _voirAttestation(String pa) {
+    final x = (_examens[pa] ?? '').split('|');
     if (x.length < 4) return;
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => EcranAttestation(
             nom: x[0],
-            titreParcours: _titreParcours,
+            titreParcours: titreParcours(pa),
             score: int.tryParse(x[2]) ?? 0,
             total: int.tryParse(x[3]) ?? nbQuestionsExamen,
             date: DateTime.tryParse(x[1]) ?? DateTime.now())));
@@ -452,7 +457,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   Widget _carteExamen(List<Lecon> lecons) {
     final restantes = lecons.where((l) => _etats[l.id] != 'finie').length;
     final ouvert = restantes == 0;
-    final reussi = _examen != null;
+    final reussi = _examens[lecons.first.parcours] != null;
     return Container(
       margin: const EdgeInsets.only(top: 4),
       padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
@@ -489,7 +494,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
                 backgroundColor: _vert,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            onPressed: () => reussi ? _voirAttestation() : _passerExamen(lecons),
+            onPressed: () => reussi ? _voirAttestation(lecons.first.parcours) : _passerExamen(lecons),
             child: Text(reussi ? 'Voir' : 'Commencer'),
           ),
         ],
@@ -497,9 +502,184 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
     );
   }
 
+  void _remonter() => setState(() {
+        if (_parc != null) {
+          _parc = null;
+        } else {
+          _cat = null;
+        }
+      });
+
+  /// Accueil : catégories → parcours → modules et leçons.
+  List<Widget> _contenu(List<Lecon> lecons) {
+    if (lecons.isEmpty) return [];
+    if (_parc != null) {
+      final ls = lecons.where((l) => l.parcours == _parc).toList();
+      if (ls.isEmpty) return [_retour('Retour')];
+      return [
+        _retour(categoriesBarro.firstWhere((c) => c.id == _cat, orElse: () => categoriesBarro.first).titre),
+        _carteContinuer(ls),
+        const SizedBox(height: 14),
+        _bilan(ls),
+        const SizedBox(height: 26),
+        const Text('TON PARCOURS', style: TextStyle(color: _or, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2.2)),
+        const SizedBox(height: 4),
+        Text(titreParcours(_parc!), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 14),
+        ..._modules(ls),
+        _carteExamen(ls),
+      ];
+    }
+    if (_cat != null) {
+      final c = categoriesBarro.firstWhere((x) => x.id == _cat);
+      final parcours = <String, List<Lecon>>{};
+      for (final l in lecons) {
+        if (c.id == 'examens' || l.categorie == c.id) parcours.putIfAbsent(l.parcours, () => []).add(l);
+      }
+      return [
+        _retour('Accueil'),
+        Row(children: [
+          Icon(c.icone, color: _or, size: 30),
+          const SizedBox(width: 12),
+          Expanded(child: Text(c.titre, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800))),
+        ]),
+        const SizedBox(height: 6),
+        Text(c.resume, style: const TextStyle(color: _texteDoux)),
+        const SizedBox(height: 20),
+        if (parcours.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(color: _vertClair, borderRadius: BorderRadius.circular(18), border: Border.all(color: _trait)),
+            child: const Column(children: [
+              Icon(Icons.hourglass_top_rounded, color: _or, size: 34),
+              SizedBox(height: 10),
+              Text('Bientôt disponible', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+              SizedBox(height: 4),
+              Text('Les premiers cours de cette catégorie sont en préparation.',
+                  textAlign: TextAlign.center, style: TextStyle(color: _texteDoux)),
+            ]),
+          )
+        else if (c.id == 'examens')
+          for (final e in parcours.entries) ...[
+            Text(titreParcours(e.key), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            _carteExamen(e.value),
+            const SizedBox(height: 16),
+          ]
+        else
+          for (final e in parcours.entries) _carteParcours(e.key, e.value),
+      ];
+    }
+    final piliers = <String, List<Categorie>>{};
+    for (final c in categoriesBarro) {
+      piliers.putIfAbsent(c.pilier, () => []).add(c);
+    }
+    return [
+      _carteContinuer(lecons),
+      const SizedBox(height: 14),
+      _bilan(lecons),
+      for (final p in piliers.entries) ...[
+        const SizedBox(height: 26),
+        Text(p.key, style: const TextStyle(color: _or, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2.2)),
+        const SizedBox(height: 10),
+        GridView.count(
+          crossAxisCount: MediaQuery.of(context).size.width > 520 ? 3 : 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.25,
+          children: [for (final c in p.value) _tuileCategorie(c, lecons)],
+        ),
+      ],
+    ];
+  }
+
+  Widget _retour(String vers) => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: _texteDoux, padding: const EdgeInsets.only(right: 12, bottom: 8)),
+          onPressed: _remonter,
+          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          label: Text(vers),
+        ),
+      );
+
+  Widget _tuileCategorie(Categorie c, List<Lecon> lecons) {
+    final n = c.id == 'examens'
+        ? lecons.map((l) => l.parcours).toSet().length
+        : lecons.where((l) => l.categorie == c.id).map((l) => l.parcours).toSet().length;
+    final actif = n > 0;
+    return Material(
+      color: actif ? _vertClair : _vertClair.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => setState(() {
+          _cat = c.id;
+          _parc = null;
+        }),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: actif ? _or : _trait)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(c.icone, color: actif ? _or : _texteDoux, size: 28),
+            const Spacer(),
+            Text(c.titre,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700, height: 1.2)),
+            const SizedBox(height: 4),
+            Text(actif ? (n == 1 ? '1 parcours' : '$n parcours') : 'Bientôt',
+                style: TextStyle(color: actif ? _or : _texteDoux, fontSize: 12, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _carteParcours(String pa, List<Lecon> ls) {
+    final finies = ls.where((l) => _etats[l.id] == 'finie').length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: _vertClair,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => setState(() {
+            _parc = pa;
+            _ouverts.clear();
+          }),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(titreParcours(pa), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text('${ls.map((l) => l.module).toSet().length} modules · ${ls.length} leçons',
+                      style: const TextStyle(color: _texteDoux, fontSize: 12.5)),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(value: finies / ls.length, minHeight: 5, color: _or, backgroundColor: _trait),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              const Icon(Icons.chevron_right_rounded, color: _or, size: 30),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _carteContinuer(List<Lecon> lecons) {
     final toutFini = lecons.every((l) => _etats[l.id] == 'finie');
-    final suivante = lecons.firstWhere((l) => _etats[l.id] != 'finie', orElse: () => lecons.first);
+    final suivante = lecons.firstWhere((l) => _etats[l.id] == 'en_cours',
+        orElse: () => lecons.firstWhere((l) => _etats[l.id] != 'finie', orElse: () => lecons.first));
     final enCours = _etats[suivante.id] == 'en_cours';
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -516,7 +696,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         Text(suivante.titre,
             style: const TextStyle(color: Color(0xFF2A1C00), fontSize: 22, fontWeight: FontWeight.w800, height: 1.2)),
         const SizedBox(height: 4),
-        Text('Module ${suivante.module} · Leçon ${suivante.ordre}',
+        Text('${titreParcours(suivante.parcours)} · Module ${suivante.module} · Leçon ${suivante.ordre}',
             style: const TextStyle(color: _orFonce, fontSize: 13, fontWeight: FontWeight.w500)),
         const SizedBox(height: 18),
         FilledButton.icon(
@@ -538,7 +718,8 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
   Widget _bilan(List<Lecon> lecons) {
     final finies = lecons.where((l) => _etats[l.id] == 'finie').length;
     final p = lecons.isEmpty ? 0.0 : finies / lecons.length;
-    final modules = lecons.map((l) => l.module).toSet().length;
+    final parcours = lecons.map((l) => l.parcours).toSet().length;
+    final modules = parcours > 1 ? parcours : lecons.map((l) => l.module).toSet().length;
     Widget chiffre(String v, String l) => Expanded(
           child: Column(children: [
             Text(v, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
@@ -555,7 +736,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         Container(width: 1, height: 34, color: _trait),
         chiffre('$finies / ${lecons.length}', 'leçons'),
         Container(width: 1, height: 34, color: _trait),
-        chiffre('$modules', 'modules'),
+        chiffre('$modules', parcours > 1 ? 'parcours' : 'modules'),
       ]),
     );
   }
@@ -606,7 +787,7 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('MODULE $m', style: const TextStyle(color: _texteDoux, fontSize: 11, letterSpacing: 1.2)),
                     const SizedBox(height: 2),
-                    Text(_titresModules[m] ?? 'Module $m',
+                    Text(titreModule(ls.first.parcours, m),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w700)),

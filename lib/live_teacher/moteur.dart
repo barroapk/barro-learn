@@ -54,7 +54,7 @@ Future<dynamic> lireSource(String chemin) async {
 
 class Lecon {
   Lecon({required this.id, required this.titre, required this.module, required this.ordre,
-      required this.scene, this.quiz, this.questions});
+      required this.scene, this.quiz, this.questions, this.categorie = 'metiers', this.parcours = 'poulet-chair'});
   final String id;
   final String titre;
   final int module;
@@ -62,6 +62,8 @@ class Lecon {
   final String scene;
   final String? quiz;
   final String? questions;
+  final String categorie;
+  final String parcours;
 
   factory Lecon.depuis(Map m) {
     final f = (m['fichiers'] ?? {}) as Map;
@@ -74,6 +76,8 @@ class Lecon {
       scene: lien('scene')!,
       quiz: lien('quiz'),
       questions: lien('questions'),
+      categorie: (m['categorie'] as String?) ?? 'metiers',
+      parcours: (m['parcours'] as String?) ?? 'poulet-chair',
     );
   }
 }
