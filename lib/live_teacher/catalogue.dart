@@ -42,3 +42,18 @@ String titreParcours(String p) =>
     _titresParcours[p] ?? (p.isEmpty ? 'Parcours' : p[0].toUpperCase() + p.substring(1).replaceAll('-', ' '));
 
 String titreModule(String parcours, int m) => _titresModules[parcours]?[m] ?? 'Module $m';
+
+/// Les expériences du Laboratoire scientifique (pages 3D dans assets/labo).
+class Experience {
+  const Experience(this.id, this.titre, this.resume, this.asset, this.icone);
+  final String id;
+  final String titre;
+  final String resume;
+  final String asset;
+  final IconData icone;
+}
+
+const experiencesLabo = <Experience>[
+  Experience('microscope', 'Le microscope', 'Découvre ses pièces et observe les cellules de l\'oignon', 'assets/labo/microscope.html',
+      Icons.biotech_rounded),
+];

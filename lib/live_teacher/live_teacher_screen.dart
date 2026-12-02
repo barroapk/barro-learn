@@ -13,6 +13,7 @@ import 'quiz.dart';
 import 'tableau.dart';
 import 'examen.dart';
 import 'catalogue.dart';
+import 'labo.dart';
 
 const sceneAsset = 'assets/live_teacher/poulet-chair-scene-01.json';
 const demoAsset = 'assets/live_teacher/demo-gestes.json'; // APK de test seulement
@@ -546,7 +547,9 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
         const SizedBox(height: 6),
         Text(c.resume, style: const TextStyle(color: _texteDoux)),
         const SizedBox(height: 20),
-        if (parcours.isEmpty)
+        if (c.id == 'laboratoire')
+          for (final e in experiencesLabo) _carteExperience(e)
+        else if (parcours.isEmpty)
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(color: _vertClair, borderRadius: BorderRadius.circular(18), border: Border.all(color: _trait)),
@@ -606,7 +609,9 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
       );
 
   Widget _tuileCategorie(Categorie c, List<Lecon> lecons) {
-    final n = c.id == 'examens'
+    final n = c.id == 'laboratoire'
+        ? experiencesLabo.length
+        : c.id == 'examens'
         ? lecons.map((l) => l.parcours).toSet().length
         : lecons.where((l) => l.categorie == c.id).map((l) => l.parcours).toSet().length;
     final actif = n > 0;
@@ -630,13 +635,47 @@ class _LiveTeacherScreenState extends State<LiveTeacherScreen> with SingleTicker
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700, height: 1.2)),
             const SizedBox(height: 4),
-            Text(actif ? (n == 1 ? '1 parcours' : '$n parcours') : 'Bientôt',
+            Text(actif ? (c.id == 'laboratoire' ? (n == 1 ? '1 expérience' : '$n expériences') : (n == 1 ? '1 parcours' : '$n parcours')) : 'Bientôt',
                 style: TextStyle(color: actif ? _or : _texteDoux, fontSize: 12, fontWeight: FontWeight.w600)),
           ]),
         ),
       ),
     );
   }
+
+  Widget _carteExperience(Experience e) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Material(
+          color: _vertClair,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EcranLabo(id: e.id, asset: e.asset))),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(color: _or, borderRadius: BorderRadius.circular(14)),
+                  child: Icon(e.icone, color: _vert, size: 30),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(e.titre, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text(e.resume, style: const TextStyle(color: _texteDoux, fontSize: 12.5)),
+                    const SizedBox(height: 6),
+                    const Text('3D · MISSION GUIDÉE', style: TextStyle(color: _or, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                  ]),
+                ),
+                const Icon(Icons.play_circle_fill_rounded, color: _or, size: 34),
+              ]),
+            ),
+          ),
+        ),
+      );
 
   Widget _carteParcours(String pa, List<Lecon> ls) {
     final finies = ls.where((l) => _etats[l.id] == 'finie').length;

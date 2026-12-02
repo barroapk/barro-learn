@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BARRO Labo — Le microscope</title>
+<style>
+  :root { --vert:#0E3B2E; --vert2:#185C47; --or:#F2B544; --doux:#CFE8DD; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0b2c22; font-family:system-ui,-apple-system,Roboto,sans-serif; color:#fff; }
+  #scene { position:fixed; inset:0; }
+  .haut { position:fixed; top:0; left:0; right:0; padding:12px 14px 8px; display:flex; align-items:center; gap:10px;
+          background:linear-gradient(#0b2c22ee,#0b2c2200); pointer-events:none; }
+  .haut h1 { margin:0; font-size:17px; font-weight:800; letter-spacing:.3px; }
+  .haut .etiq { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--or); }
+  #mission { position:fixed; top:58px; left:12px; right:12px; background:#0E3B2Ef2; border:1px solid #2C6B57; border-radius:16px;
+             padding:10px 12px; display:flex; gap:10px; align-items:center; }
+  #mission .num { width:30px; height:30px; flex:none; border-radius:50%; background:var(--or); color:#2A1C00; font-weight:900;
+                  display:grid; place-items:center; font-size:14px; }
+  #mission .txt { font-size:14px; line-height:1.3; }
+  #mission .barre { position:absolute; left:12px; right:12px; bottom:-1px; height:3px; border-radius:3px; background:#2C6B57; overflow:hidden; }
+  #mission .barre i { display:block; height:100%; width:0; background:var(--or); transition:width .5s; }
+  #info { position:fixed; left:12px; right:12px; bottom:178px; background:#fffdf6; color:#1b1b1b; border-radius:16px; padding:12px 14px;
+          box-shadow:0 8px 30px #0006; transform:translateY(20px); opacity:0; pointer-events:none; transition:.25s; }
+  #info.vu { transform:none; opacity:1; pointer-events:auto; }
+  #info b { color:var(--vert); font-size:15px; display:block; margin-bottom:3px; }
+  #info span { font-size:13.5px; line-height:1.35; }
+  .bas { position:fixed; left:0; right:0; bottom:0; padding:10px 12px 14px; background:linear-gradient(#0b2c2200,#0b2c22 30%); }
+  .ligne { display:flex; gap:8px; margin-bottom:8px; }
+  button { font:inherit; border:1px solid #2C6B57; background:var(--vert2); color:#fff; border-radius:12px; padding:9px 10px;
+           font-size:13px; font-weight:700; flex:1; }
+  button.actif { background:var(--or); color:#2A1C00; border-color:var(--or); }
+  button.grand { background:var(--or); color:#2A1C00; border-color:var(--or); font-size:15px; padding:12px; }
+  .reg { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--doux); margin:4px 2px; }
+  .reg label { width:92px; flex:none; }
+  input[type=range] { flex:1; accent-color:var(--or); height:28px; }
+  #oeil { position:fixed; inset:0; background:#000; display:none; flex-direction:column; align-items:center; justify-content:center; z-index:5; }
+  #oeil.vu { display:flex; }
+  #vue { width:min(86vw,62vh); height:min(86vw,62vh); border-radius:50%; box-shadow:0 0 0 6px #111, 0 0 60px #000 inset; }
+  #oeil .legende { margin:14px 0 8px; color:var(--doux); font-size:13px; text-align:center; padding:0 20px; min-height:34px; }
+  #oeil .regs { width:min(92vw,460px); }
+  #bravo { position:fixed; inset:0; display:none; place-items:center; background:#0b2c22e6; z-index:9; text-align:center; padding:24px; }
+  #bravo.vu { display:grid; }
+  #bravo h2 { color:var(--or); font-size:28px; margin:8px 0; }
+  #charge { position:fixed; inset:0; display:grid; place-items:center; color:var(--doux); font-size:14px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="charge">Préparation du laboratoire…</div>
+<canvas id="scene"></canvas>
+<div class="haut"><div><div class="etiq">LABORATOIRE BARRO</div><h1>Le microscope</h1></div></div>
+<div id="mission"><div class="num" id="mNum">1</div><div class="txt" id="mTxt"></div><div class="barre"><i id="mBarre"></i></div></div>
+<div id="info"><b id="iNom"></b><span id="iTxt"></span></div>
+<div class="bas">
+  <div class="ligne">
+    <button id="bLampe">Lampe</button>
+    <button id="bLame">Lame</button>
+    <button id="o4">x4</button><button id="o10">x10</button><button id="o40">x40</button>
+  </div>
+  <div class="reg"><label>Vis macro</label><input id="macro" type="range" min="0" max="1000" value="150"></div>
+  <div class="reg"><label>Vis micro</label><input id="micro" type="range" min="0" max="1000" value="500"></div>
+  <div class="ligne" style="margin:6px 0 0"><button class="grand" id="bRegarder">Regarder dans l'oculaire</button></div>
+</div>
+<div id="oeil">
+  <canvas id="vue" width="900" height="900"></canvas>
+  <div class="legende" id="oLeg"></div>
+  <div class="regs">
+    <div class="reg"><label>Vis macro</label><input id="macro2" type="range" min="0" max="1000" value="150"></div>
+    <div class="reg"><label>Vis micro</label><input id="micro2" type="range" min="0" max="1000" value="500"></div>
+    <div class="ligne" style="margin-top:8px"><button id="p4">x4</button><button id="p10">x10</button><button id="p40">x40</button><button id="bFermer">Retour</button></div>
+  </div>
+</div>
+<div id="bravo"><div><div style="font-size:56px">🔬</div><h2>Bravo, scientifique !</h2>
+  <p style="color:#CFE8DD;line-height:1.4">Tu as vu les cellules de l'oignon. Chaque petite brique est une cellule,<br>et le point au milieu est son noyau.</p>
+  <button class="grand" id="bRejouer" style="max-width:260px">Explorer librement</button></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const $ = id => document.getElementById(id);
+const parle = m => { try { window.BarroLabo && BarroLabo.postMessage(m); } catch (e) {} };
+
+// ───────────── état de l'expérience ─────────────
+const etat = { lampe: false, lame: false, obj: 4, macro: 0.15, micro: 0.5, regarde: false };
+const NET = { 4: 0.62, 10: 0.66, 40: 0.68 };       // position de netteté de la platine pour chaque objectif
+const mise = () => etat.macro + (etat.micro - 0.5) * 0.06;
+const flou = () => Math.min(1, Math.abs(mise() - NET[etat.obj]) / (etat.obj === 40 ? 0.025 : 0.05));
+
+// ───────────── scène 3D ─────────────
+const canvas = $('scene');
+const rendu = new THREE.WebGLRenderer({ canvas, antialias: true });
+rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
+rendu.setSize(innerWidth, innerHeight);
+rendu.toneMapping = THREE.ACESFilmicToneMapping;
+rendu.toneMappingExposure = 1.05;
+rendu.shadowMap.enabled = true;
+rendu.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b2c22);
+scene.fog = new THREE.Fog(0x0b2c22, 70, 140);
+const pmrem = new THREE.PMREMGenerator(rendu);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.5, 300);
+camera.position.set(30, 26, 38);
+const ctrl = new OrbitControls(camera, canvas);
+ctrl.target.set(0, 12, 0);
+ctrl.enableDamping = true; ctrl.dampingFactor = 0.08;
+ctrl.minDistance = 16; ctrl.maxDistance = 75; ctrl.maxPolarAngle = Math.PI * 0.49; ctrl.enablePan = false;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x1d3b30, 0.6));
+const soleil = new THREE.DirectionalLight(0xffffff, 2.2);
+soleil.position.set(18, 40, 22); soleil.castShadow = true;
+soleil.shadow.mapSize.set(1024, 1024); soleil.shadow.camera.left = -25; soleil.shadow.camera.right = 25;
+soleil.shadow.camera.top = 25; soleil.shadow.camera.bottom = -25; soleil.shadow.bias = -0.0005;
+scene.add(soleil);
+
+// table
+const table = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 1.2, 64),
+  new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: 0.55, metalness: 0.05 }));
+table.position.y = -0.6; table.receiveShadow = true; scene.add(table);
+
+// matériaux
+const emailBlanc = new THREE.MeshPhysicalMaterial({ color: 0xeeebe4, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+const noirMat = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.45, metalness: 0.2 });
+const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.12, metalness: 1 });
+const caoutchouc = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 });
+const verre = new THREE.MeshPhysicalMaterial({ color: 0xcfeff5, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.35 });
+const crante = (() => {                       // molette crantée : bandes en relief
+  const c = document.createElement('canvas'); c.width = 256; c.height = 8;
+  const g = c.getContext('2d'); for (let i = 0; i < 64; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; g.fillRect(i * 4, 0, 4, 8); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+const moletteMat = new THREE.MeshStandardMaterial({ color: 0x202428, roughness: 0.5, metalness: 0.4, bumpMap: crante, bumpScale: 0.6 });
+
+const pieces = [];   // objets que l'on peut toucher
+const piece = (m, id) => { m.userData.piece = id; m.castShadow = true; m.receiveShadow = true; pieces.push(m); return m; };
+const micro = new THREE.Group(); scene.add(micro);
+
+// socle (pied)
+const socle = piece(new THREE.Mesh(new RoundedBoxGeometry(15, 2.6, 19, 6, 1.1), emailBlanc), 'pied');
+socle.position.set(0, 1.3, 0); micro.add(socle);
+// bras (potence) : profil courbe extrudé
+const profil = new THREE.Shape();
+profil.moveTo(-8.2, 2); profil.lineTo(-3.6, 2); profil.lineTo(-3.6, 11);
+profil.bezierCurveTo(-3.6, 15, -1.5, 17.5, 1.5, 18.2); profil.lineTo(1.5, 22.2);
+profil.lineTo(-3.5, 22.2); profil.bezierCurveTo(-7.5, 20.5, -8.2, 16, -8.2, 11); profil.lineTo(-8.2, 2);
+const brasGeo = new THREE.ExtrudeGeometry(profil, { depth: 4.2, bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.5, bevelSegments: 4, curveSegments: 24 });
+const bras = piece(new THREE.Mesh(brasGeo, emailBlanc), 'potence');
+bras.rotation.y = -Math.PI / 2; bras.position.set(2.1, 0, 0); micro.add(bras);
+// tête et tube
+const tete = piece(new THREE.Mesh(new RoundedBoxGeometry(5.4, 3.6, 7.2, 4, 0.8), emailBlanc), 'tete');
+tete.position.set(0, 21.4, -0.4); micro.add(tete);
+const tube = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 6.5, 40), noirMat), 'oculaire');
+tube.position.set(0, 25.2, 1.6); tube.rotation.x = -0.55; micro.add(tube);
+const bonnette = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.3, 1.4, 40), caoutchouc), 'oculaire');
+bonnette.position.set(0, 28.0, 3.4); bonnette.rotation.x = -0.55; micro.add(bonnette);
+// revolver et objectifs
+const revolver = new THREE.Group(); revolver.position.set(0, 18.9, 2.0); revolver.rotation.x = 0.18; micro.add(revolver);
+revolver.add(piece(new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 1.0, 48), chrome), 'revolver'));
+const objectifs = {};
+[[4, 0xd8342c, 0], [10, 0xf2c230, 2.094], [40, 0x2f6fd6, 4.189]].forEach(([g, coul, ang]) => {
+  const o = new THREE.Group();
+  const corps = piece(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.78, g === 40 ? 3.6 : g === 10 ? 3.0 : 2.4, 32), chrome), 'objectif');
+  corps.position.y = -(g === 40 ? 1.8 : g === 10 ? 1.5 : 1.2);
+  const bague = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.28, 32), new THREE.MeshStandardMaterial({ color: coul, roughness: 0.35 }));
+  bague.position.y = -0.7; o.add(corps, bague);
+  o.position.set(Math.sin(ang) * 1.5, -0.5, Math.cos(ang) * 1.5); o.rotation.set(Math.cos(ang) * 0.22, 0, -Math.sin(ang) * 0.22);
+  o.userData.ang = ang; revolver.add(o); objectifs[g] = o;
+});
+// platine, valets, lame, condenseur
+const platine = new THREE.Group(); micro.add(platine);
+const plaque = piece(new THREE.Mesh(new RoundedBoxGeometry(10, 0.7, 9, 3, 0.25), noirMat), 'platine'); platine.add(plaque);
+const trou = new THREE.Mesh(new THREE.CircleGeometry(0.75, 32), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+trou.rotation.x = -Math.PI / 2; trou.position.set(0, 0.36, 2.0); platine.add(trou);
+for (const x of [-3.2, 3.2]) {
+  const v = piece(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 3.4), chrome), 'valets');
+  v.position.set(x, 0.5, 1.0); v.rotation.y = x > 0 ? -0.35 : 0.35; platine.add(v);
+}
+const lame = piece(new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.12, 2.6), verre), 'lame');
+const goutte = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.05, 32), new THREE.MeshStandardMaterial({ color: 0xc98bb5, transparent: true, opacity: 0.7 }));
+goutte.position.y = 0.08; lame.add(goutte);
+lame.position.set(0, 0.44, 2.0); lame.visible = false; platine.add(lame);
+const condenseur = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.8, 1.6, 32), noirMat), 'condenseur');
+condenseur.position.set(0, -1.2, 2.0); platine.add(condenseur);
+// lampe
+const lampeMat = new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xfff3c4, emissiveIntensity: 0, roughness: 0.2 });
+const lampe = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.4, 40), lampeMat), 'lampe');
+lampe.position.set(0, 2.75, 2.0); micro.add(lampe);
+const lumiere = new THREE.PointLight(0xfff1c0, 0, 14, 2); lumiere.position.set(0, 4, 2); micro.add(lumiere);
+const faisceau = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.1, 1, 24, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xfff1c0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+micro.add(faisceau);
+// interrupteur
+const inter = piece(new THREE.Mesh(new RoundedBoxGeometry(0.9, 1.2, 1.6, 3, 0.3), noirMat), 'interrupteur');
+inter.position.set(7.6, 1.4, 5.5); micro.add(inter);
+// vis macro et micro, des deux côtés
+const molettes = [];
+for (const s of [-1, 1]) {
+  const macroM = piece(new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.9, 64), moletteMat), 'macro');
+  macroM.rotation.z = Math.PI / 2; macroM.position.set(s * 3.0, 8.2, -5.6); micro.add(macroM);
+  const microM = piece(new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.8, 48), moletteMat), 'micro');
+  microM.rotation.z = Math.PI / 2; microM.position.set(s * 3.85, 8.2, -5.6); micro.add(microM);
+  const axe = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.8, 16), chrome);
+  axe.rotation.z = Math.PI / 2; axe.position.set(s * 2.45, 8.2, -5.6); micro.add(axe);
+  molettes.push(macroM, microM);
+}
+// support de platine
+const crem = piece(new THREE.Mesh(new RoundedBoxGeometry(3.2, 3.4, 2.4, 3, 0.3), emailBlanc), 'potence');
+platine.add(crem); crem.position.set(0, -1.6, -3.6);
+
+// ───────────── textes des pièces ─────────────
+const PIECES = {
+  oculaire: ['L\'oculaire', 'C\'est là que tu poses ton œil. Il agrandit encore l\'image dix fois.'],
+  tete: ['La tête', 'Elle porte l\'oculaire et guide la lumière jusqu\'à ton œil.'],
+  revolver: ['Le revolver', 'Il tourne pour choisir l\'objectif. Tourne-le jusqu\'au déclic.'],
+  objectif: ['Les objectifs', 'Rouge x4, jaune x10, bleu x40. On commence toujours par le plus petit, x4.'],
+  platine: ['La platine', 'La table où l\'on pose la lame. Elle monte et descend avec les vis.'],
+  valets: ['Les valets', 'Deux pinces qui tiennent la lame immobile.'],
+  lame: ['La lame', 'Une fine plaque de verre. On y pose une peau d\'oignon, colorée pour mieux voir.'],
+  condenseur: ['Le condenseur', 'Il concentre la lumière de la lampe sous la lame.'],
+  lampe: ['La lampe', 'Elle éclaire la lame par en dessous. Sans lumière, on ne voit rien.'],
+  interrupteur: ['L\'interrupteur', 'Il allume et éteint la lampe.'],
+  macro: ['La vis macrométrique', 'La grosse molette : elle monte la platine vite, pour trouver l\'image.'],
+  micro: ['La vis micrométrique', 'La petite molette : elle bouge très peu, pour rendre l\'image bien nette.'],
+  potence: ['La potence', 'Le bras du microscope. C\'est par lui qu\'on le porte, avec l\'autre main sous le pied.'],
+  pied: ['Le pied', 'Il rend le microscope stable. On le pose toujours sur une table plate.'],
+};
+let minuteInfo;
+function montrer(id) {
+  const [n, t] = PIECES[id] || ['', ''];
+  $('iNom').textContent = n; $('iTxt').textContent = t; $('info').classList.add('vu');
+  clearTimeout(minuteInfo); minuteInfo = setTimeout(() => $('info').classList.remove('vu'), 4500);
+  survol = id;
+}
+let survol = null;
+
+// ───────────── mission ─────────────
+const ETAPES = [
+  ['Touche les pièces du microscope pour découvrir leur nom.', () => vues.size >= 4],
+  ['Allume la lampe.', () => etat.lampe],
+  ['Place la lame avec la peau d\'oignon.', () => etat.lame],
+  ['Choisis le petit objectif rouge, x4.', () => etat.obj === 4],
+  ['Regarde dans l\'oculaire et tourne la vis macro jusqu\'à une image nette.', () => etat.regarde && etat.obj === 4 && flou() < 0.25],
+  ['Passe à l\'objectif jaune x10, puis règle avec la vis micro.', () => etat.regarde && etat.obj === 10 && flou() < 0.2],
+];
+const vues = new Set();
+let etape = 0, fini = false;
+function majMission() {
+  while (etape < ETAPES.length && ETAPES[etape][1]()) {
+    etape++; parle('etape:' + etape);
+    if (navigator.vibrate) navigator.vibrate(40);
+  }
+  if (etape >= ETAPES.length && !fini) { fini = true; setTimeout(() => $('bravo').classList.add('vu'), 600); parle('termine'); }
+  $('mNum').textContent = Math.min(etape + 1, ETAPES.length);
+  $('mTxt').textContent = etape < ETAPES.length ? ETAPES[etape][0] : 'Mission réussie ! Explore librement.';
+  $('mBarre').style.width = (100 * etape / ETAPES.length) + '%';
+}
+$('bRejouer').onclick = () => $('bravo').classList.remove('vu');
+
+// ───────────── commandes ─────────────
+function setLampe(v) { etat.lampe = v; $('bLampe').classList.toggle('actif', v); majMission(); }
+function setLame(v) { etat.lame = v; lame.visible = v; $('bLame').classList.toggle('actif', v); majMission(); }
+let cibleRev = 0;
+function setObj(g) {
+  etat.obj = g; cibleRev = -objectifs[g].userData.ang;
+  for (const k of [4, 10, 40]) { $('o' + k).classList.toggle('actif', k === g); $('p' + k).classList.toggle('actif', k === g); }
+  majMission();
+}
+function setReg(nom, v) {
+  etat[nom] = v / 1000;
+  for (const id of [nom, nom + '2']) $(id).value = v;
+  majMission();
+}
+$('bLampe').onclick = () => setLampe(!etat.lampe);
+$('bLame').onclick = () => setLame(!etat.lame);
+for (const g of [4, 10, 40]) { $('o' + g).onclick = () => setObj(g); $('p' + g).onclick = () => setObj(g); }
+for (const n of ['macro', 'micro']) for (const id of [n, n + '2']) $(id).oninput = e => setReg(n, +e.target.value);
+$('bRegarder').onclick = () => { etat.regarde = true; $('oeil').classList.add('vu'); majMission(); };
+$('bFermer').onclick = () => { etat.regarde = false; $('oeil').classList.remove('vu'); };
+
+// toucher une pièce dans la 3D
+const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+let depart = null;
+canvas.addEventListener('pointerdown', e => depart = [e.clientX, e.clientY, performance.now()]);
+canvas.addEventListener('pointerup', e => {
+  if (!depart || Math.hypot(e.clientX - depart[0], e.clientY - depart[1]) > 8 || performance.now() - depart[2] > 450) return;
+  pt.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(pt, camera);
+  const h = ray.intersectObjects(pieces, false)[0];
+  if (!h) return;
+  const id = h.object.userData.piece; vues.add(id); montrer(id);
+  if (id === 'interrupteur' || id === 'lampe') setLampe(!etat.lampe);
+  else if (id === 'lame') setLame(!etat.lame);
+  else if (id === 'revolver' || id === 'objectif') setObj(etat.obj === 4 ? 10 : etat.obj === 10 ? 40 : 4);
+  else if (id === 'macro') setReg('macro', Math.min(1000, Math.round(etat.macro * 1000) + 60));
+  else if (id === 'micro') setReg('micro', Math.min(1000, Math.round(etat.micro * 1000) + 60));
+  majMission();
+});
+
+// ───────────── ce que l'on voit dans l'oculaire ─────────────
+const vue = $('vue'), vg = vue.getContext('2d');
+const cellules = (() => {      // épiderme d'oignon : des « briques » allongées, avec un noyau
+  const L = [], alea = (s => () => (s = (s * 9301 + 49297) % 233280) / 233280)(7);
+  for (let r = -14; r < 14; r++) {
+    let x = -700 + alea() * 60;
+    while (x < 700) {
+      const w = 70 + alea() * 60, h = 26 + alea() * 8;
+      L.push({ x, y: r * 30 + (alea() - 0.5) * 4, w, h, a: (alea() - 0.5) * 0.06, nx: 0.2 + alea() * 0.6, ny: 0.3 + alea() * 0.4 });
+      x += w + 2;
+    }
+  }
+  return L; })();
+function dessineVue() {
+  const W = vue.width, c = W / 2;
+  vg.save(); vg.clearRect(0, 0, W, W);
+  vg.beginPath(); vg.arc(c, c, c, 0, Math.PI * 2); vg.clip();
+  if (!etat.lampe) { vg.fillStyle = '#000'; vg.fillRect(0, 0, W, W); vg.restore(); $('oLeg').textContent = 'Tout est noir : allume la lampe.'; return; }
+  vg.fillStyle = '#fbf6e9'; vg.fillRect(0, 0, W, W);
+  const f = flou();
+  if (etat.lame) {
+    const z = { 4: 0.55, 10: 1.35, 40: 5.2 }[etat.obj];
+    vg.filter = `blur(${(f * f * 26 + f * 4).toFixed(1)}px)`;
+    vg.translate(c, c); vg.scale(z, z); vg.rotate(-0.12);
+    for (const k of cellules) {
+      vg.save(); vg.translate(k.x, k.y); vg.rotate(k.a);
+      vg.fillStyle = 'rgba(214,150,196,0.28)'; vg.strokeStyle = 'rgba(122,52,112,0.75)'; vg.lineWidth = 2.2 / Math.sqrt(z);
+      vg.beginPath(); vg.roundRect(0, -k.h / 2, k.w, k.h, 4); vg.fill(); vg.stroke();
+      vg.fillStyle = 'rgba(110,34,98,0.85)'; vg.beginPath();
+      vg.ellipse(k.w * k.nx, (k.ny - 0.5) * k.h, 5, 4, 0, 0, Math.PI * 2); vg.fill();
+      if (etat.obj === 40) { vg.fillStyle = 'rgba(60,10,60,0.9)'; vg.beginPath(); vg.arc(k.w * k.nx + 1, (k.ny - 0.5) * k.h, 1.3, 0, 7); vg.fill(); }
+      vg.restore();
+    }
+    vg.setTransform(1, 0, 0, 1, 0, 0); vg.filter = 'none';
+  }
+  const g = vg.createRadialGradient(c, c, c * 0.55, c, c, c);     // vignettage de l'oculaire
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)');
+  vg.fillStyle = g; vg.fillRect(0, 0, W, W);
+  vg.restore();
+  $('oLeg').textContent = !etat.lame ? 'La lumière passe, mais il n\'y a rien à voir : place la lame.'
+    : f > 0.6 ? 'Tout est flou : tourne doucement la vis macro.'
+    : f > 0.2 ? 'Presque ! Affine avec la vis micro.'
+    : etat.obj === 40 ? 'Objectif x40 : on voit même le nucléole, le petit point dans le noyau.'
+    : 'Net ! Chaque brique rose est une cellule, et le point foncé est son noyau.';
+}
+
+// ───────────── animation ─────────────
+const horloge = new THREE.Clock();
+let premier = true;
+function boucle() {
+  const dt = Math.min(horloge.getDelta(), 0.05);
+  ctrl.update();
+  platine.position.y = 10.2 + mise() * 3.2;
+  revolver.rotation.y += (cibleRev - revolver.rotation.y) * Math.min(1, dt * 8);
+  for (const m of molettes) m.rotation.x = (m.userData.piece === 'macro' ? etat.macro * 18 : etat.micro * 30);
+  const on = etat.lampe ? 1 : 0;
+  lampeMat.emissiveIntensity += (on * 2.2 - lampeMat.emissiveIntensity) * Math.min(1, dt * 10);
+  lumiere.intensity = lampeMat.emissiveIntensity * 6;
+  const yb = 2.95, yh = platine.position.y - 0.4;
+  faisceau.scale.y = Math.max(0.1, yh - yb); faisceau.position.set(0, (yb + yh) / 2, 2.0);
+  faisceau.material.opacity = lampeMat.emissiveIntensity * 0.08;
+  rendu.render(scene, camera);
+  if (etat.regarde) dessineVue();
+  if (premier) { premier = false; $('charge').remove(); parle('pret'); }
+  requestAnimationFrame(boucle);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); rendu.setSize(innerWidth, innerHeight); });
+setObj(10); majMission(); boucle();
+</script>
+<script>
+  setTimeout(() => { const c = document.getElementById('charge');
+    if (c) c.textContent = 'Le laboratoire a besoin d\'Internet la première fois. Vérifie ta connexion.'; }, 15000);
+</script>
+</body>
+</html>
