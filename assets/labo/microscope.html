@@ -62,7 +62,7 @@
     <button id="bLame">Lame</button>
     <button id="o4">x4</button><button id="o10">x10</button><button id="o40">x40</button>
   </div>
-  <div class="reg"><label>Vis macro</label><input id="macro" type="range" min="0" max="1000" value="150"></div>
+  <div class="reg"><label>Vis macro</label><input id="macro" type="range" min="0" max="1000" value="350"></div>
   <div class="reg"><label>Vis micro</label><input id="micro" type="range" min="0" max="1000" value="500"></div>
   <div class="ligne" style="margin:6px 0 0"><button class="grand" id="bRegarder">Regarder dans l'oculaire</button></div>
 </div>
@@ -70,7 +70,7 @@
   <canvas id="vue" width="900" height="900"></canvas>
   <div class="legende" id="oLeg"></div>
   <div class="regs">
-    <div class="reg"><label>Vis macro</label><input id="macro2" type="range" min="0" max="1000" value="150"></div>
+    <div class="reg"><label>Vis macro</label><input id="macro2" type="range" min="0" max="1000" value="350"></div>
     <div class="reg"><label>Vis micro</label><input id="micro2" type="range" min="0" max="1000" value="500"></div>
     <div class="ligne" style="margin-top:8px"><button id="p4">x4</button><button id="p10">x10</button><button id="p40">x40</button><button id="bFermer">Retour</button></div>
   </div>
@@ -89,15 +89,17 @@ const $ = id => document.getElementById(id);
 const parle = m => { try { window.BarroLabo && BarroLabo.postMessage(m); } catch (e) {} };
 
 // ───────────── état de l'expérience ─────────────
-const etat = { lampe: false, lame: false, obj: 4, macro: 0.15, micro: 0.5, regarde: false };
+const etat = { lampe: false, lame: false, obj: 4, macro: 0.35, micro: 0.5, regarde: false };
+let sale = true;   // l'image 3D est redessinée seulement quand quelque chose change
 const NET = { 4: 0.62, 10: 0.66, 40: 0.68 };       // position de netteté de la platine pour chaque objectif
 const mise = () => etat.macro + (etat.micro - 0.5) * 0.06;
-const flou = () => Math.min(1, Math.abs(mise() - NET[etat.obj]) / (etat.obj === 40 ? 0.025 : 0.05));
+const PORTEE = { 4: 0.35, 10: 0.22, 40: 0.10 };  // plus l'objectif grossit, plus la mise au point est délicate
+const flou = () => Math.min(1, Math.abs(mise() - NET[etat.obj]) / PORTEE[etat.obj]);
 
 // ───────────── scène 3D ─────────────
 const canvas = $('scene');
 const rendu = new THREE.WebGLRenderer({ canvas, antialias: true });
-rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
+rendu.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 rendu.setSize(innerWidth, innerHeight);
 rendu.toneMapping = THREE.ACESFilmicToneMapping;
 rendu.toneMappingExposure = 1.05;
@@ -129,7 +131,8 @@ const table = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 1.2, 64),
 table.position.y = -0.6; table.receiveShadow = true; scene.add(table);
 
 // matériaux
-const emailBlanc = new THREE.MeshPhysicalMaterial({ color: 0xeeebe4, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+const emailBlanc = new THREE.MeshPhysicalMaterial({ color: 0xf1f3f5, roughness: 0.28, metalness: 0.15, clearcoat: 0.7, clearcoatRoughness: 0.2 });
+const led = new THREE.MeshStandardMaterial({ color: 0x1f6fff, emissive: 0x2f7bff, emissiveIntensity: 1.6 });
 const noirMat = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.45, metalness: 0.2 });
 const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.12, metalness: 1 });
 const caoutchouc = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 });
@@ -147,6 +150,8 @@ const micro = new THREE.Group(); scene.add(micro);
 // socle (pied)
 const socle = piece(new THREE.Mesh(new RoundedBoxGeometry(15, 2.6, 19, 6, 1.1), emailBlanc), 'pied');
 socle.position.set(0, 1.3, 0); micro.add(socle);
+const bandeLed = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.18, 0.1), led); bandeLed.position.set(0, 1.0, 9.56); micro.add(bandeLed);
+const anneauLed = new THREE.Mesh(new THREE.TorusGeometry(2.75, 0.07, 8, 64), led); anneauLed.rotation.x = Math.PI / 2; anneauLed.position.set(0, 19.5, 2.0); micro.add(anneauLed);
 // bras (potence) : profil courbe extrudé
 const profil = new THREE.Shape();
 profil.moveTo(-8.2, 2); profil.lineTo(-3.6, 2); profil.lineTo(-3.6, 11);
@@ -248,8 +253,8 @@ const ETAPES = [
   ['Allume la lampe.', () => etat.lampe],
   ['Place la lame avec la peau d\'oignon.', () => etat.lame],
   ['Choisis le petit objectif rouge, x4.', () => etat.obj === 4],
-  ['Regarde dans l\'oculaire et tourne la vis macro jusqu\'à une image nette.', () => etat.regarde && etat.obj === 4 && flou() < 0.25],
-  ['Passe à l\'objectif jaune x10, puis règle avec la vis micro.', () => etat.regarde && etat.obj === 10 && flou() < 0.2],
+  ['Regarde dans l\'oculaire et tourne la vis macro jusqu\'à une image nette.', () => etat.regarde && etat.obj === 4 && flou() < 0.12],
+  ['Passe à l\'objectif jaune x10, puis règle avec la vis micro.', () => etat.regarde && etat.obj === 10 && flou() < 0.12],
 ];
 const vues = new Set();
 let etape = 0, fini = false;
@@ -258,6 +263,8 @@ function majMission() {
     etape++; parle('etape:' + etape);
     if (navigator.vibrate) navigator.vibrate(40);
   }
+  sale = true;
+  if (etat.regarde) dessineVue();
   if (etape >= ETAPES.length && !fini) { fini = true; setTimeout(() => $('bravo').classList.add('vu'), 600); parle('termine'); }
   $('mNum').textContent = Math.min(etape + 1, ETAPES.length);
   $('mTxt').textContent = etape < ETAPES.length ? ETAPES[etape][0] : 'Mission réussie ! Explore librement.';
@@ -285,11 +292,12 @@ $('bLame').onclick = () => setLame(!etat.lame);
 for (const g of [4, 10, 40]) { $('o' + g).onclick = () => setObj(g); $('p' + g).onclick = () => setObj(g); }
 for (const n of ['macro', 'micro']) for (const id of [n, n + '2']) $(id).oninput = e => setReg(n, +e.target.value);
 $('bRegarder').onclick = () => { etat.regarde = true; $('oeil').classList.add('vu'); majMission(); };
-$('bFermer').onclick = () => { etat.regarde = false; $('oeil').classList.remove('vu'); };
+$('bFermer').onclick = () => { etat.regarde = false; sale = true; $('oeil').classList.remove('vu'); };
 
 // toucher une pièce dans la 3D
 const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
 let depart = null;
+// Toucher court détecté avec les événements tactiles : OrbitControls ne les bloque pas.
 const surTape = (() => {
   const rappels = []; let dernierTouch = 0;
   const debut = (x, y) => { depart = [x, y, performance.now()]; };
@@ -332,45 +340,59 @@ const cellules = (() => {      // épiderme d'oignon : des « briques » allong�
     }
   }
   return L; })();
-function dessineVue() {
-  const W = vue.width, c = W / 2;
-  vg.save(); vg.clearRect(0, 0, W, W);
-  vg.beginPath(); vg.arc(c, c, c, 0, Math.PI * 2); vg.clip();
-  if (!etat.lampe) { vg.fillStyle = '#000'; vg.fillRect(0, 0, W, W); vg.restore(); $('oLeg').textContent = 'Tout est noir : allume la lampe.'; return; }
-  vg.fillStyle = '#fbf6e9'; vg.fillRect(0, 0, W, W);
-  const f = flou();
-  if (etat.lame) {
-    const z = { 4: 0.55, 10: 1.35, 40: 5.2 }[etat.obj];
-    vg.filter = `blur(${(f * f * 26 + f * 4).toFixed(1)}px)`;
-    vg.translate(c, c); vg.scale(z, z); vg.rotate(-0.12);
-    for (const k of cellules) {
-      vg.save(); vg.translate(k.x, k.y); vg.rotate(k.a);
-      vg.fillStyle = 'rgba(214,150,196,0.28)'; vg.strokeStyle = 'rgba(122,52,112,0.75)'; vg.lineWidth = 2.2 / Math.sqrt(z);
-      vg.beginPath(); vg.roundRect(0, -k.h / 2, k.w, k.h, 4); vg.fill(); vg.stroke();
-      vg.fillStyle = 'rgba(110,34,98,0.85)'; vg.beginPath();
-      vg.ellipse(k.w * k.nx, (k.ny - 0.5) * k.h, 5, 4, 0, 0, Math.PI * 2); vg.fill();
-      if (etat.obj === 40) { vg.fillStyle = 'rgba(60,10,60,0.9)'; vg.beginPath(); vg.arc(k.w * k.nx + 1, (k.ny - 0.5) * k.h, 1.3, 0, 7); vg.fill(); }
-      vg.restore();
-    }
-    vg.setTransform(1, 0, 0, 1, 0, 0); vg.filter = 'none';
+const caches = {};
+function imageNette(z) {             // l'image nette de chaque grossissement est dessinée une seule fois
+  if (caches[z]) return caches[z];
+  const o = document.createElement('canvas'); o.width = o.height = vue.width;
+  const g = o.getContext('2d'), W = o.width, c = W / 2;
+  g.fillStyle = '#fbf6e9'; g.fillRect(0, 0, W, W);
+  g.translate(c, c); g.scale(z, z); g.rotate(-0.12);
+  for (const k of cellules) {
+    g.save(); g.translate(k.x, k.y); g.rotate(k.a);
+    g.fillStyle = 'rgba(214,150,196,0.28)'; g.strokeStyle = 'rgba(122,52,112,0.75)'; g.lineWidth = 2.2 / Math.sqrt(z);
+    g.beginPath(); g.roundRect(0, -k.h / 2, k.w, k.h, 4); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(110,34,98,0.85)'; g.beginPath();
+    g.ellipse(k.w * k.nx, (k.ny - 0.5) * k.h, 5, 4, 0, 0, Math.PI * 2); g.fill();
+    if (z > 3) { g.fillStyle = 'rgba(60,10,60,0.9)'; g.beginPath(); g.arc(k.w * k.nx + 1, (k.ny - 0.5) * k.h, 1.3, 0, 7); g.fill(); }
+    g.restore();
   }
-  const g = vg.createRadialGradient(c, c, c * 0.55, c, c, c);     // vignettage de l'oculaire
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)');
-  vg.fillStyle = g; vg.fillRect(0, 0, W, W);
-  vg.restore();
-  $('oLeg').textContent = !etat.lame ? 'La lumière passe, mais il n\'y a rien à voir : place la lame.'
-    : f > 0.6 ? 'Tout est flou : tourne doucement la vis macro.'
-    : f > 0.2 ? 'Presque ! Affine avec la vis micro.'
-    : etat.obj === 40 ? 'Objectif x40 : on voit même le nucléole, le petit point dans le noyau.'
-    : 'Net ! Chaque brique rose est une cellule, et le point foncé est son noyau.';
+  return (caches[z] = o);
+}
+let cleVue = '';
+function dessineVue() {
+  const W = vue.width, c = W / 2, f = flou();
+  const cle = [etat.lampe, etat.lame, etat.obj].join();
+  if (cle !== cleVue) {
+    cleVue = cle;
+    if (!etat.lampe) { vg.fillStyle = '#000'; vg.fillRect(0, 0, W, W); }
+    else if (!etat.lame) { vg.fillStyle = '#fbf6e9'; vg.fillRect(0, 0, W, W); }
+    else vg.drawImage(imageNette({ 4: 0.55, 10: 1.35, 40: 5.2 }[etat.obj]), 0, 0);
+    if (etat.lampe) {
+      const g = vg.createRadialGradient(c, c, c * 0.55, c, c, c);     // vignettage de l'oculaire
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)');
+      vg.fillStyle = g; vg.fillRect(0, 0, W, W);
+    }
+  }
+  vue.style.filter = etat.lampe && etat.lame ? `blur(${(f * 16).toFixed(1)}px)` : 'none';   // flou fait par la carte graphique
+  const d = mise() - NET[etat.obj];
+  $('oLeg').textContent = !etat.lampe ? 'Tout est noir : allume la lampe.'
+    : !etat.lame ? 'La lumière passe, mais il n\'y a rien à voir : place la lame.'
+    : f > 0.35 ? (d < 0 ? 'Flou : monte la platine, tourne la vis macro vers la droite.' : 'Flou : tu es allé trop loin, tourne la vis macro un peu vers la gauche.')
+    : f > 0.12 ? 'Presque ! Affine doucement avec la vis micro.'
+    : etat.obj === 40 ? 'Net ! À x400, on voit même le nucléole, le petit point dans le noyau.'
+    : `Net ! Grossissement x${etat.obj * 10} (objectif x${etat.obj} × oculaire x10). Chaque brique rose est une cellule, le point foncé est son noyau.`;
 }
 
 // ───────────── animation ─────────────
 const horloge = new THREE.Clock();
 let premier = true;
+ctrl.addEventListener('change', () => { sale = true; });
 function boucle() {
+  requestAnimationFrame(boucle);
   const dt = Math.min(horloge.getDelta(), 0.05);
+  if (etat.regarde && !premier) return;       // pendant l'observation, la 3D se repose
   ctrl.update();
+  const avant = [revolver.rotation.y, lampeMat.emissiveIntensity];
   platine.position.y = 10.2 + mise() * 3.2;
   revolver.rotation.y += (cibleRev - revolver.rotation.y) * Math.min(1, dt * 8);
   for (const m of molettes) m.rotation.x = (m.userData.piece === 'macro' ? etat.macro * 18 : etat.micro * 30);
@@ -380,12 +402,11 @@ function boucle() {
   const yb = 2.95, yh = platine.position.y - 0.4;
   faisceau.scale.y = Math.max(0.1, yh - yb); faisceau.position.set(0, (yb + yh) / 2, 2.0);
   faisceau.material.opacity = lampeMat.emissiveIntensity * 0.08;
-  rendu.render(scene, camera);
-  if (etat.regarde) dessineVue();
+  const bouge = Math.abs(avant[0] - revolver.rotation.y) > 1e-4 || Math.abs(avant[1] - lampeMat.emissiveIntensity) > 1e-3;
+  if (sale || bouge || premier) { rendu.render(scene, camera); sale = false; }
   if (premier) { premier = false; $('charge').remove(); parle('pret'); }
-  requestAnimationFrame(boucle);
 }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); rendu.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { sale = true; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); rendu.setSize(innerWidth, innerHeight); });
 setObj(10); majMission(); boucle();
 </script>
 <script>
