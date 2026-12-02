@@ -53,7 +53,7 @@
 <body>
 <div id="charge">Préparation du laboratoire…</div>
 <canvas id="scene"></canvas>
-<div class="haut"><div><div class="etiq">LABORATOIRE BARRO</div><h1>Le microscope</h1></div></div>
+<div class="haut"><div><div class="etiq">LABORATOIRE BARRO</div><h1>Le microscope</h1></div><button id="bSalle" style="pointer-events:auto;flex:none;margin-left:auto;margin-right:54px;padding:8px 14px">Salle</button></div>
 <div id="mission"><div class="num" id="mNum">1</div><div class="txt" id="mTxt"></div><div class="barre"><i id="mBarre"></i></div></div>
 <div id="info"><b id="iNom"></b><span id="iTxt"></span></div>
 <div class="bas">
@@ -263,6 +263,7 @@ function majMission() {
   $('mTxt').textContent = etape < ETAPES.length ? ETAPES[etape][0] : 'Mission réussie ! Explore librement.';
   $('mBarre').style.width = (100 * etape / ETAPES.length) + '%';
 }
+$('bSalle').onclick = () => { location.href = 'salle.html'; };
 $('bRejouer').onclick = () => $('bravo').classList.remove('vu');
 
 // ───────────── commandes ─────────────

@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BARRO Labo — Le poste de chimie</title>
+<style>
+  :root { --vert:#0E3B2E; --vert2:#185C47; --or:#F2B544; --doux:#CFE8DD; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  [hidden] { display:none !important; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0b2c22; font-family:system-ui,-apple-system,Roboto,sans-serif; color:#fff; }
+  #scene { position:fixed; inset:0; touch-action:none; }
+  .haut { position:fixed; top:0; left:0; right:0; padding:8px 12px 6px; display:flex; align-items:center; gap:10px;
+          background:linear-gradient(#0b2c22,#0b2c22e6); }
+  .haut h1 { margin:0; font-size:17px; font-weight:800; letter-spacing:.3px; }
+  .haut .etiq { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--or); }
+  .haut .epi { margin-left:auto; font-size:20px; letter-spacing:2px; }
+  .haut button { flex:none; min-height:44px; padding:6px 14px; }
+  #pile { position:fixed; top:62px; left:10px; right:10px; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+  #pile > * { pointer-events:auto; }
+  #mission { position:relative; background:#0E3B2Ef2; border:1px solid #2C6B57; border-radius:16px; padding:9px 12px; display:flex; gap:10px; align-items:center; }
+  #mission .num { width:30px; height:30px; flex:none; border-radius:50%; background:var(--or); color:#2A1C00; font-weight:900;
+                  display:grid; place-items:center; font-size:14px; }
+  #mission .txt { font-size:14px; line-height:1.3; }
+  #mission .barre { position:absolute; left:12px; right:12px; bottom:-1px; height:3px; border-radius:3px; background:#2C6B57; overflow:hidden; }
+  #mission .barre i { display:block; height:100%; width:0; background:var(--or); transition:width .5s; }
+  #contenu { background:#fffdf6f0; color:#16261f; border-radius:14px; padding:7px 11px; font-size:12.5px; line-height:1.35; box-shadow:0 4px 18px #0003; }
+  #contenu .tete { display:flex; align-items:center; gap:8px; font-weight:800; font-size:11px; letter-spacing:1.4px; color:var(--vert2); }
+  #contenu .tete span { margin-left:auto; font-size:14px; color:#456; }
+  #contenu .vals { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:3px; font-size:13.5px; }
+  #contenu .vals b { color:var(--vert); }
+  #pastille { display:inline-block; width:13px; height:13px; border-radius:50%; vertical-align:-2px; border:1px solid #0003; margin-right:4px; }
+  #contenu .mmol { font-size:12.5px; color:#2b3d35; margin-top:2px; }
+  #contenu .mmol b { color:var(--vert); }
+  #contenu .detail { margin-top:4px; padding-top:4px; border-top:1px solid #0E3B2E22; color:#2b3d35; }
+  #contenu.replie .detail { display:none; }
+  #contenu small { color:#5a6b63; }
+  #courbe { position:fixed; left:10px; width:min(58vw,300px); background:#fffdf6f0; color:#16261f; border-radius:14px; padding:6px 8px 4px;
+            box-shadow:0 4px 18px #0003; font-size:11.5px; }
+  #courbe .t { font-weight:800; color:var(--vert2); font-size:11px; letter-spacing:1px; }
+  #graphe { width:100%; height:120px; display:block; }
+  #courbe .ve { font-size:12px; font-weight:700; color:var(--vert); }
+  #info { position:fixed; left:12px; right:12px; background:#fffdf6; color:#1b1b1b; border-radius:16px; padding:12px 14px; z-index:4;
+          box-shadow:0 8px 30px #0006; transform:translateY(20px); opacity:0; pointer-events:none; transition:.25s; }
+  #info.vu { transform:none; opacity:1; pointer-events:auto; }
+  #info b { color:var(--vert); font-size:15px; display:block; margin-bottom:3px; }
+  #info span { font-size:13.5px; line-height:1.38; }
+  .bas { position:fixed; left:0; right:0; bottom:0; padding:8px 10px 12px; background:linear-gradient(#0b2c2200,#0b2c22 22%); }
+  .ligne { display:flex; gap:7px; margin-bottom:7px; align-items:stretch; }
+  .ligne:last-child { margin-bottom:0; }
+  button { font:inherit; border:1px solid #2C6B57; background:var(--vert2); color:#fff; border-radius:12px; padding:8px 8px;
+           font-size:13.5px; font-weight:700; flex:1; min-height:44px; }
+  button:disabled { opacity:.45; }
+  button.actif { background:var(--or); color:#2A1C00; border-color:var(--or); }
+  button.grand { background:var(--or); color:#2A1C00; border-color:var(--or); font-size:15px; }
+  button small { display:block; font-size:11px; font-weight:600; opacity:.85; }
+  #bRobinet { flex:2; }
+  #bRobinet.ouvert { background:#2f7fe0; color:#fff; border-color:#2f7fe0; }
+  .choix { flex:1.3; display:flex; align-items:center; font-size:13px; font-weight:800; color:var(--or); line-height:1.15; padding:0 2px; }
+  #bravo { position:fixed; inset:0; display:none; place-items:center; background:#0b2c22f0; z-index:9; padding:18px; overflow:auto; }
+  #bravo.vu { display:grid; }
+  #bravo .boite { max-width:520px; text-align:center; }
+  #bravo h2 { color:var(--or); font-size:28px; margin:6px 0 10px; }
+  #bravo ul { text-align:left; color:#e6f3ec; font-size:14px; line-height:1.45; padding-left:20px; margin:0 0 16px; }
+  #bravo li { margin-bottom:6px; }
+  #bravo li b { color:var(--or); }
+  #charge { position:fixed; inset:0; display:grid; place-items:center; color:var(--doux); font-size:14px; z-index:10; background:#0b2c22; padding:20px; text-align:center; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="charge">Préparation du poste de chimie…</div>
+<canvas id="scene"></canvas>
+<div class="haut">
+  <div><div class="etiq">LABORATOIRE BARRO</div><h1>Le poste de chimie</h1></div>
+  <div class="epi" id="epi"></div>
+  <button id="bSalle">Salle</button>
+</div>
+<div id="pile">
+  <div id="mission"><div class="num" id="mNum">0</div><div class="txt" id="mTxt"></div><div class="barre"><i id="mBarre"></i></div></div>
+  <div id="contenu">
+    <div class="tete">CONTENU DU BÉCHER <small>(en direct)</small><span id="flecheC">▾</span></div>
+    <div class="vals">
+      <div>Volume <b id="cVol">0 mL</b></div>
+      <div>pH <b id="cPH">—</b></div>
+      <div><b id="cT">25,0 °C</b></div>
+      <div><i id="pastille"></i><b id="cCoul">vide</b></div>
+    </div>
+    <div class="mmol" id="cMmol"></div>
+    <div class="detail" id="cDetail"></div>
+  </div>
+</div>
+<div id="courbe" hidden>
+  <div class="t">COURBE pH = f(V versé, en mL)</div>
+  <canvas id="graphe"></canvas>
+  <div class="ve" id="cVe"></div>
+</div>
+<div id="info"><b id="iNom"></b><span id="iTxt"></span></div>
+<div class="bas" id="commandes">
+  <div class="ligne" id="ligneEPI">
+    <button id="eBlouse">🥼 Blouse</button><button id="eLunettes">🥽 Lunettes</button><button id="eGants">🧤 Gants</button>
+  </div>
+  <div class="ligne" id="ligneFlacon" hidden>
+    <div class="choix" id="fNom">Touche un flacon sur l'étagère</div>
+    <button id="v1" disabled>+1 mL</button><button id="v10" disabled>+10 mL</button><button id="v50" disabled>+50 mL</button>
+    <button id="vG" hidden>+3 gouttes</button>
+  </div>
+  <div class="ligne">
+    <button class="grand" id="bRobinet">Robinet de la burette<small>toucher : 1 goutte · appui long : filet</small></button>
+    <button id="bRemplir">Remplir la burette</button>
+  </div>
+  <div class="ligne">
+    <button id="bChauffe">Chauffer</button><button id="bVider">Vider et rincer</button>
+  </div>
+</div>
+<div id="bravo"><div class="boite"><div style="font-size:54px">⚗️</div><h2>Bravo, chimiste !</h2>
+  <ul>
+    <li><b>Le pH</b> va de 0 à 14. À 25 °C : pH &lt; 7, c'est <b>acide</b> ; pH = 7, c'est <b>neutre</b> ; pH &gt; 7, c'est <b>basique</b>.</li>
+    <li><b>Un acide</b> (vinaigre, acide chlorhydrique) libère des ions H⁺. <b>Une base</b> (soude) libère des ions HO⁻.</li>
+    <li><b>Un indicateur coloré</b> change de couleur selon le pH. BBT : jaune (acide), vert (neutre), bleu (basique).</li>
+    <li><b>La neutralisation</b> : l'acide et la base réagissent et forment de l'eau. Ici : CH₃COOH + HO⁻ → CH₃COO⁻ + H₂O.</li>
+    <li><b>L'équivalence</b> : on a versé juste assez de base pour tout l'acide. n(acide) = c(soude) × V<sub>E</sub>.
+        Avec un acide faible comme le vinaigre, le pH à l'équivalence est un peu basique (vers 8,7) : la phénolphtaléine est l'indicateur idéal.</li>
+    <li><b>Le bissap</b> est un indicateur naturel : rouge en milieu acide, violet vers le neutre, vert en milieu basique.</li>
+  </ul>
+  <div class="ligne"><button class="grand" id="bLibre">Explorer librement</button><button id="bSalle2">Retour à la salle</button></div>
+</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const $ = id => document.getElementById(id);
+const parle = m => { try { window.BarroLabo && BarroLabo.postMessage(m); } catch (e) {} };
+const fr = (x, d = 2) => x.toFixed(d).replace('.', ',');
+
+// ==PH-DEBUT==  (bloc testé dans node : calcul du pH et couleurs des indicateurs)
+// Unités : volumes en mL, quantités en mmol, donc mmol/mL = mol/L.
+const KW = 1e-14;          // produit ionique de l'eau à 25 °C
+const KA_AC = 1.8e-5;      // constante d'acidité de l'acide acétique (pKa ≈ 4,74)
+// c = { V, nAc, nHCl, nNaOH } — V en mL, n en mmol
+// Équilibre des charges : [H+] + [Na+] = [HO-] + [Cl-] + [CH3COO-], résolu par bissection sur log[H+].
+function calculePH(c) {
+  if (!(c.V > 0)) return null;
+  const Ca = c.nAc / c.V, Cl = c.nHCl / c.V, Na = c.nNaOH / c.V;
+  const f = lh => { const h = 10 ** lh; return h + Na - KW / h - Cl - Ca * KA_AC / (KA_AC + h); };
+  let lo = -15, hi = 1;                     // f est croissante en [H+]
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (f(m) > 0) hi = m; else lo = m; }
+  return -(lo + hi) / 2;
+}
+function degrade(stops, x) {
+  if (x <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) if (x <= stops[i][0]) {
+    const [a, ca] = stops[i - 1], [b, cb] = stops[i], t = (x - a) / (b - a);
+    return ca.map((v, k) => v + (cb[k] - v) * t);
+  }
+  return stops[stops.length - 1][1];
+}
+const INDIC = {
+  // BBT : jaune < 6,0 ; vert de 6,0 à 7,6 ; bleu > 7,6
+  bbt: { nom: 'BBT', stops: [[5.8, [0.96, 0.84, 0.12]], [6.2, [0.30, 0.68, 0.30]], [7.4, [0.22, 0.62, 0.42]], [7.8, [0.12, 0.32, 0.82]]],
+         teinte: p => p < 6.0 ? 'jaune' : p <= 7.6 ? 'vert' : 'bleu' },
+  // phénolphtaléine : incolore < 8,2 ; rose de 8,2 à 10 ; fuchsia au-delà
+  phen: { nom: 'phénolphtaléine', stops: [[8.2, [1, 1, 1]], [9.0, [0.98, 0.72, 0.86]], [10, [0.86, 0.12, 0.55]]],
+          teinte: p => p < 8.2 ? 'incolore' : p <= 10 ? 'rose' : 'rose fuchsia' },
+  // bissap (anthocyanes d'hibiscus) : rouge en acide, violet vers le neutre, vert puis jaune en milieu basique (approximatif)
+  bissap: { nom: 'bissap', stops: [[2.5, [0.72, 0.04, 0.14]], [3.8, [0.82, 0.22, 0.34]], [5.2, [0.70, 0.46, 0.60]], [7.0, [0.44, 0.28, 0.64]],
+                                   [8.4, [0.30, 0.42, 0.55]], [9.6, [0.30, 0.58, 0.30]], [11, [0.40, 0.62, 0.24]], [12.5, [0.86, 0.78, 0.22]]],
+            teinte: p => p < 3 ? 'rouge' : p < 4.5 ? 'rouge clair' : p < 6 ? 'rose-mauve' : p < 8 ? 'violet' : p < 11 ? 'vert' : 'jaune' },
+};
+// ==PH-FIN==
+
+// ───────────── données des flacons ─────────────
+const C_VIN = 0.83;      // vinaigre blanc à 5 % : 50 g/L ÷ 60,05 g/mol ≈ 0,83 mol/L
+const C_NAOH = 0.1, C_HCL = 0.1, V_GOUTTE = 0.05, V_MAX = 250;
+const FLACONS = {
+  eau:     { nom: 'Eau distillée', court: 'Eau distillée', formule: 'H₂O', conc: 'pure', bouchon: 0x2f6fd6, liq: [0.86, 0.94, 1], etage: 0, x: -15,
+             info: 'De l\'eau très pure, sans sels. Ici, on la suppose parfaitement pure : pH 7. (Dans la vraie vie, le gaz carbonique de l\'air la rend un peu acide.)' },
+  vinaigre:{ nom: 'Vinaigre blanc', court: 'Vinaigre', formule: 'acide acétique CH₃COOH', conc: '5 % ≈ 0,83 mol/L', bouchon: 0xf2f2f2, liq: [0.97, 0.97, 0.92], etage: 0, x: -9,
+             info: 'Le vinaigre blanc de cuisine contient 5 % d\'acide acétique (environ 50 g par litre, soit 0,83 mol/L). C\'est un acide faible : Ka = 1,8 × 10⁻⁵.' },
+  soude:   { nom: 'Soude diluée', court: 'Soude 0,1 mol/L', formule: 'Na⁺ + HO⁻', conc: '0,1 mol/L', bouchon: 0xd13b2e, plastique: true, picto: true, etage: 0, x: 9.5,
+             info: 'Hydroxyde de sodium, une base forte. Le pictogramme rappelle que la soude concentrée est corrosive. Diluée à 0,1 mol/L, elle irrite encore les yeux et la peau : lunettes et gants !' },
+  hcl:     { nom: 'Acide chlorhydrique dilué', court: 'Acide chlorhydrique', formule: 'H₃O⁺ + Cl⁻', conc: '0,1 mol/L', bouchon: 0xf2c230, liq: [0.95, 0.97, 0.95], picto: true, etage: 0, x: 15,
+             info: 'Un acide fort : à 0,1 mol/L, son pH vaut 1. Concentré, il est corrosif (pictogramme) ; dilué, il irrite les yeux et la peau.' },
+  bbt:     { nom: 'Bleu de bromothymol', court: 'BBT', formule: 'indicateur coloré', conc: 'jaune · vert · bleu', bouchon: 0x2f6fd6, liq: [0.18, 0.52, 0.62], indic: true, gouttes: 3, etage: 1, x: -13,
+             info: 'Indicateur coloré : jaune si pH < 6,0 ; vert entre 6,0 et 7,6 ; bleu si pH > 7,6.' },
+  phen:    { nom: 'Phénolphtaléine', court: 'Phénolphtaléine', formule: 'indicateur coloré', conc: 'incolore · rose', bouchon: 0xd84f9a, liq: [0.97, 0.97, 0.97], indic: true, gouttes: 3, etage: 1, x: -7,
+             info: 'Incolore si pH < 8,2 ; rose de 8,2 à 10 ; rose fuchsia au-delà. Elle repère très bien l\'équivalence avec un acide faible.' },
+  bissap:  { nom: 'Infusion de bissap', court: 'Bissap', formule: 'fleurs d\'hibiscus', conc: 'indicateur naturel', bouchon: 0x7b1430, liq: [0.55, 0.03, 0.12], indic: true, gouttes: 10, etage: 1, x: 9,
+             info: 'Les fleurs d\'hibiscus contiennent des anthocyanes : rouge en milieu acide, violet vers le neutre, vert puis jaune en milieu très basique. Couleurs approximatives : elles varient selon l\'infusion. (Ses propres acides sont négligés ici.)' },
+};
+const PIECES = {
+  becher: ['Le bécher', 'Un récipient en verre de 250 mL. Ses graduations sont approximatives (environ 5 %) : pour mesurer précisément, on utilise une burette.'],
+  burette: ['La burette', 'Un tube gradué de 0 à 50 mL. On lit le niveau en bas du ménisque, les yeux bien en face. On la remplit jusqu\'au zéro.'],
+  robinet: ['Le robinet', 'Chaque toucher fait tomber une goutte, environ 0,05 mL. Avec le bouton « Robinet », un appui long ouvre un filet.'],
+  phmetre: ['Le pH-mètre', 'Sa sonde en verre doit tremper dans le liquide. Ici, il affiche le pH calculé exactement à 25 °C.'],
+  sonde: ['La sonde du pH-mètre', 'Une électrode en verre fragile. On la rince à l\'eau distillée entre deux mesures.'],
+  thermo: ['Le thermomètre', 'Il mesure la température du liquide, en degrés Celsius.'],
+  plaque: ['La plaque chauffante', 'Touche-la pour chauffer ou arrêter. Effet simplifié et accéléré : le pH reste calculé à 25 °C.'],
+  support: ['Le support', 'La potence et ses pinces tiennent la burette et la sonde bien droites.'],
+};
+
+// ───────────── état ─────────────
+const epi = { blouse: false, lunettes: false, gants: false };
+const epiOk = () => epi.blouse && epi.lunettes && epi.gants;
+const vide = () => ({ vEau: 0, vVin: 0, vNaOH: 0, vHCl: 0, ind: { bbt: 0, phen: 0, bissap: 0 },
+  nAc: 0, nHCl: 0, nNaOH: 0, nAcFlacon: 0, nBaseFlacon: 0, vBur: 0, courbe: [], rougeVu: false });
+let b = vide();
+const bur = { espece: 'soude', lu: 0, filet: false, tFilet: 0, cibleLu: null };
+let temp = 25, chauffe = false, selection = null, pH = null, sale = true;
+const volume = () => b.vEau + b.vVin + b.vNaOH + b.vHCl + b.ind.bbt + b.ind.phen + b.ind.bissap;
+const eauFormee = () => Math.min(b.nNaOH, b.nAc + b.nHCl);
+const cBur = () => bur.espece === 'soude' ? C_NAOH : C_HCL;
+function recalc() { pH = calculePH({ V: volume(), nAc: b.nAc, nHCl: b.nHCl, nNaOH: b.nNaOH }); sale = true; }
+function veq() {            // volume à l'équivalence pour la solution de la burette
+  const n = bur.espece === 'soude' ? b.nAcFlacon - b.nBaseFlacon : b.nBaseFlacon - b.nAcFlacon;
+  return n > 1e-9 ? n / cBur() : null;
+}
+
+// ajoute v mL d'une espèce dans le bécher ; renvoie false si le bécher déborderait
+function ajoute(id, v, depuisBurette = false) {
+  const V0 = volume();
+  if (V0 + v > V_MAX + 1e-9) { plein(); return false; }
+  const n0 = eauFormee();
+  if (id === 'eau') b.vEau += v;
+  else if (id === 'vinaigre') { b.vVin += v; b.nAc += v * C_VIN; b.nAcFlacon += v * C_VIN; }
+  else if (id === 'soude') { b.vNaOH += v; b.nNaOH += v * C_NAOH; if (!depuisBurette) b.nBaseFlacon += v * C_NAOH; }
+  else if (id === 'hcl') { b.vHCl += v; b.nHCl += v * C_HCL; if (!depuisBurette) b.nAcFlacon += v * C_HCL; }
+  else b.ind[id] += v;
+  const V1 = volume();
+  temp = V0 > 0 ? (temp * V0 + 25 * v) / V1 : 25;               // mélange avec un liquide à 25 °C
+  const dn = eauFormee() - n0;                                     // mmol d'eau formée
+  if (dn > 0) temp += dn * 1e-3 * 56000 / (V1 * 4.18);            // chaleur de neutralisation ≈ 56 kJ/mol (simplifié)
+  recalc();
+  if (depuisBurette) {
+    b.vBur += v;
+    const d = b.courbe[b.courbe.length - 1];
+    if (!d || b.vBur - d[0] >= 0.049) { b.courbe.push([b.vBur, pH]); courbeSale = true; }
+  }
+  if (b.ind.bissap > 0 && pH !== null && pH < 4.5) b.rougeVu = true;
+  majMission();
+  return true;
+}
+let dernierPlein = 0;
+function plein() {
+  bur.filet = false;
+  if (performance.now() - dernierPlein > 3000) { dernierPlein = performance.now(); montrer('Attention, ça déborde !', 'Le bécher est plein (250 mL). Touche « Vider et rincer ».'); }
+}
+
+// ───────────── scène 3D ─────────────
+const canvas = $('scene');
+const rendu = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+rendu.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+rendu.setSize(innerWidth, innerHeight);
+rendu.toneMapping = THREE.ACESFilmicToneMapping;
+rendu.toneMappingExposure = 1.0;
+rendu.shadowMap.enabled = true;
+rendu.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe4ebe7);
+const pmrem = new THREE.PMREMGenerator(rendu);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.8;
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 1, 400);
+const ctrl = new OrbitControls(camera, canvas);
+ctrl.target.set(0, 19, -4);
+ctrl.enableDamping = true; ctrl.dampingFactor = 0.08; ctrl.enablePan = false;
+ctrl.minPolarAngle = 0.95; ctrl.maxPolarAngle = 1.47;
+ctrl.minAzimuthAngle = -0.55; ctrl.maxAzimuthAngle = 0.55;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c6bf, 0.55));
+const soleil = new THREE.DirectionalLight(0xfff5e8, 1.7);
+soleil.position.set(-16, 55, 32); soleil.castShadow = true;
+soleil.shadow.mapSize.set(1024, 1024);
+Object.assign(soleil.shadow.camera, { left: -32, right: 32, top: 32, bottom: -20, near: 5, far: 140 });
+soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.03;
+scene.add(soleil);
+
+// petite fabrique de textures dessinées
+function toile(w, h, dessin, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); dessin(g, w, h);
+  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.userData = { c, g }; return t;
+}
+const alea = (s => () => (s = (s * 9301 + 49297) % 233280) / 233280)(11);
+
+// matériaux
+const emailBlanc = new THREE.MeshPhysicalMaterial({ color: 0xf1f1ec, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 });
+const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.18, metalness: 1 });
+const noir = new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 0.45, metalness: 0.1 });
+const gris = new THREE.MeshStandardMaterial({ color: 0x2b3a44, roughness: 0.5, metalness: 0.3 });
+const plastiqueBlanc = new THREE.MeshStandardMaterial({ color: 0xf3f3ee, roughness: 0.55 });
+function verre(op = 0.16, teinte = 0xffffff) {
+  const f = new THREE.MeshPhysicalMaterial({ color: teinte, roughness: 0.03, metalness: 0, transparent: true, opacity: op,
+    clearcoat: 1, clearcoatRoughness: 0.02, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.7, depthWrite: false });
+  const d = f.clone(); d.side = THREE.BackSide; d.opacity = op * 0.7;
+  return [f, d];
+}
+// un objet en verre : faces arrière puis faces avant, dans un ordre fixe (ordre, ordre + 4)
+function enVerre(geo, mats, ordre, cible) {
+  const g = new THREE.Group();
+  const arr = new THREE.Mesh(geo, mats[1]); arr.renderOrder = ordre;
+  const av = new THREE.Mesh(geo, mats[0]); av.renderOrder = ordre + 4;
+  if (cible) arr.userData.cible = av.userData.cible = cible;
+  g.add(arr, av); return g;
+}
+const cibles = [];
+function cible(obj, id) { obj.traverse(o => { if (o.isMesh) { o.userData.cible = id; cibles.push(o); } }); return obj; }
+const ombre = (m, recoit = true) => { m.castShadow = true; m.receiveShadow = recoit; return m; };
+function entre(a, b, r, mat, seg = 16) {            // cylindre de a à b
+  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, seg), mat);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return m;
+}
+
+// ── la salle : mur carrelé, paillasse ──
+const carreaux = toile(512, 512, (g, w) => {
+  g.fillStyle = '#c9d3ce'; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const l = 244 + Math.floor(alea() * 8);
+    g.fillStyle = `rgb(${l - 4},${l},${l - 3})`; g.fillRect(i * 128 + 3, j * 128 + 3, 122, 122);
+  }
+});
+carreaux.wrapS = carreaux.wrapT = THREE.RepeatWrapping; carreaux.repeat.set(180 / 60, 90 / 60);
+const mur = new THREE.Mesh(new THREE.PlaneGeometry(180, 90), new THREE.MeshStandardMaterial({ map: carreaux, roughness: 0.4 }));
+mur.position.set(0, 45, -22); mur.receiveShadow = true; scene.add(mur);
+const frise = new THREE.Mesh(new THREE.BoxGeometry(180, 1.4, 0.4), new THREE.MeshStandardMaterial({ color: 0x185C47, roughness: 0.5 }));
+frise.position.set(0, 45, -21.8); scene.add(frise);
+const plan = toile(512, 512, (g, w) => {
+  g.fillStyle = '#e7ebe8'; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 2600; i++) { const l = 180 + alea() * 70; g.fillStyle = `rgba(${l},${l + 4},${l},0.35)`; g.fillRect(alea() * w, alea() * w, 2, 2); }
+});
+plan.wrapS = plan.wrapT = THREE.RepeatWrapping; plan.repeat.set(4, 1.5);
+const paillasse = new THREE.Mesh(new THREE.BoxGeometry(180, 3, 52), new THREE.MeshStandardMaterial({ map: plan, roughness: 0.55 }));
+paillasse.position.set(0, -1.5, 4); paillasse.receiveShadow = true; scene.add(paillasse);
+const chant = new THREE.Mesh(new THREE.BoxGeometry(180, 3.2, 0.6), new THREE.MeshStandardMaterial({ color: 0x0E3B2E, roughness: 0.4 }));
+chant.position.set(0, -1.5, 30.2); scene.add(chant);
+const meuble = new THREE.Mesh(new THREE.BoxGeometry(180, 60, 48), new THREE.MeshStandardMaterial({ color: 0x185C47, roughness: 0.6 }));
+meuble.position.set(0, -33, 3); scene.add(meuble);
+
+// ── étagères murales ──
+function etagere(y, texte) {
+  const g = new THREE.Group();
+  const p = ombre(new THREE.Mesh(new RoundedBoxGeometry(50, 1.2, 9, 2, 0.3), emailBlanc)); p.position.set(0, y - 0.6, -17.5);
+  const t = toile(1024, 40, (c, w, h) => { c.fillStyle = '#0E3B2E'; c.fillRect(0, 0, w, h); c.fillStyle = '#F2B544';
+    c.font = '800 26px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texte, w / 2, h / 2 + 1); });
+  const bord = new THREE.Mesh(new THREE.PlaneGeometry(50, 1.6), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }));
+  bord.position.set(0, y - 0.8, -12.97);
+  g.add(p, bord);
+  for (const x of [-22, 22]) { const e = ombre(new THREE.Mesh(new THREE.BoxGeometry(0.8, 5, 6), gris)); e.position.set(x, y - 3.7, -19); g.add(e); }
+  scene.add(g);
+}
+const Y_ETAGE = [16.5, 31.5];
+etagere(Y_ETAGE[0], 'RÉACTIFS');
+etagere(Y_ETAGE[1], 'INDICATEURS COLORÉS');
+
+// ── plaque chauffante ──
+const PT = 4.7;                                // dessus de la plaque = fond du bécher
+const plaqueG = new THREE.Group(); scene.add(plaqueG);
+plaqueG.add(ombre(new THREE.Mesh(new RoundedBoxGeometry(14, 4.4, 15, 3, 0.6), emailBlanc)));
+plaqueG.children[0].position.y = 2.2;
+const spirale = toile(256, 256, (g, w) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, w); g.strokeStyle = '#fff'; g.lineWidth = 7;
+  for (let r = 22; r < 120; r += 19) { g.beginPath(); g.arc(w / 2, w / 2, r, 0, 7); g.stroke(); }
+});
+const dessusMat = new THREE.MeshStandardMaterial({ color: 0xcfd2cd, roughness: 0.35, metalness: 0.1, emissive: 0xff4a14, emissiveMap: spirale, emissiveIntensity: 0 });
+const dessus = ombre(new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.3, 56), dessusMat)); dessus.position.y = 4.55; plaqueG.add(dessus);
+const facade = toile(512, 112, (g, w, h) => {
+  g.fillStyle = '#26343b'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8efe9'; g.font = '700 30px system-ui,sans-serif';
+  g.fillText('PLAQUE CHAUFFANTE', 150, 50); g.fillStyle = '#F2B544'; g.font = '800 24px system-ui,sans-serif'; g.fillText('BARRO LAB', 150, 88);
+});
+const pan = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.6), new THREE.MeshStandardMaterial({ map: facade, roughness: 0.45 }));
+pan.position.set(0, 2.2, 7.51); plaqueG.add(pan);
+const bouton = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.9, 32), gris); bouton.rotation.x = Math.PI / 2; bouton.position.set(-4.3, 2.2, 7.9);
+const repere = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.8, 0.1), plastiqueBlanc); repere.position.set(0, 0.25, 0.46); repere.rotation.x = -Math.PI / 2; bouton.add(repere);
+const ledMat = new THREE.MeshStandardMaterial({ color: 0x441010, emissive: 0xff2a10, emissiveIntensity: 0 });
+const led = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 10), ledMat); led.position.set(4.9, 2.2, 7.6);
+plaqueG.add(bouton, led);
+cible(plaqueG, 'plaque');
+
+// ── le bécher de 250 mL ──
+const R_IN = 3.35, H_B = 9.58, FOND = 0.25, AIRE = Math.PI * R_IN * R_IN;   // 35,3 cm² : 1 cm de liquide ≈ 35 mL
+const becher = new THREE.Group(); becher.position.set(0, PT, 0); scene.add(becher);
+const profil = [[0.001, 0], [3.25, 0], [3.42, 0.05], [3.49, 0.18], [3.5, 0.35], [3.5, 9.2], [3.53, 9.35], [3.6, 9.45], [3.62, 9.52],
+  [3.58, 9.58], [3.5, 9.58], [3.42, 9.52], [3.36, 9.4], [3.35, 9.2], [3.35, 0.5], [3.32, 0.36], [3.24, 0.28], [3.1, 0.25], [0.001, 0.25]]
+  .map(([r, y]) => new THREE.Vector2(r, y));
+const verreBecher = verre(0.15);
+becher.add(cible(enVerre(new THREE.LatheGeometry(profil, 64), verreBecher, 10), 'becher'));
+const bordVert = new THREE.Mesh(new THREE.TorusGeometry(3.56, 0.06, 8, 64), new THREE.MeshPhysicalMaterial({ color: 0x9fd4c0, transparent: true, opacity: 0.45, roughness: 0.05, depthWrite: false }));
+bordVert.rotation.x = Math.PI / 2; bordVert.position.y = 9.52; bordVert.renderOrder = 14; becher.add(bordVert);
+// graduations émaillées blanches (dessinées en canvas)
+const gradB = toile(600, 1024, (g, w, h) => {
+  const y = V => (1 - (FOND + V / AIRE) / H_B) * h;
+  const trait = (x1, yy, x2, ep) => { g.fillStyle = 'rgba(0,30,20,0.35)'; g.fillRect(x1 + 2, yy - ep / 2 + 2, x2 - x1, ep); g.fillStyle = '#fff'; g.fillRect(x1, yy - ep / 2, x2 - x1, ep); };
+  const texte = (t, x, yy, taille, poids = 800) => { g.font = `${poids} ${taille}px system-ui,sans-serif`; g.fillStyle = 'rgba(0,30,20,0.35)'; g.fillText(t, x + 2, yy + 2); g.fillStyle = '#fff'; g.fillText(t, x, yy); };
+  g.textBaseline = 'middle';
+  for (let V = 25; V <= 250; V += 25) {
+    const maj = V % 50 === 0;
+    trait(250, y(V), maj ? 370 : 320, 6);
+    if (maj) texte(String(V), 385, y(V), 44);
+  }
+  texte('250 mL', 210, y(250) - 70, 58);
+  texte('≈ 5 %', 255, y(250) - 18, 28, 600);
+  g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(150, y(12) - 30, 120, 52);       // pastille où l'on écrit
+  texte('BARRO LAB', 60, h - 70, 26, 700);
+});
+const graduations = new THREE.Mesh(new THREE.CylinderGeometry(3.512, 3.512, H_B, 48, 1, true, -0.8, 1.6),
+  new THREE.MeshBasicMaterial({ map: gradB, transparent: true, depthWrite: false }));
+graduations.position.y = H_B / 2; graduations.renderOrder = 15; becher.add(graduations);
+
+// le liquide : un corps cylindrique + un ménisque concave
+const liqMat = new THREE.MeshPhysicalMaterial({ color: 0xddeeff, transparent: true, opacity: 0.25, roughness: 0.06, metalness: 0,
+  clearcoat: 0.6, envMapIntensity: 1.2, depthWrite: true, emissive: 0x000000 });
+const liquide = new THREE.Group(); liquide.position.y = FOND + 0.006; becher.add(liquide);
+const corpsLiq = new THREE.Mesh(new THREE.CylinderGeometry(3.335, 3.2, 1, 48, 1, true).translate(0, 0.5, 0), liqMat);
+const fondLiq = new THREE.Mesh(new THREE.CircleGeometry(3.2, 48).rotateX(Math.PI / 2), liqMat);
+const menisque = new THREE.Mesh(new THREE.LatheGeometry([[0.001, 0], [2.9, 0], [3.1, 0.012], [3.2, 0.035], [3.27, 0.07], [3.31, 0.1], [3.335, 0.14]]
+  .map(([r, y]) => new THREE.Vector2(r, y)), 48), liqMat.clone());
+menisque.material.side = THREE.DoubleSide;
+corpsLiq.renderOrder = fondLiq.renderOrder = 12; menisque.renderOrder = 13;
+liquide.add(corpsLiq, fondLiq, menisque); liquide.visible = false;
+cible(liquide, 'becher');
+
+// rides et nuages de mélange (petits pools)
+const rides = [], nuages = [];
+for (let i = 0; i < 4; i++) {
+  const r = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+  r.renderOrder = 13; r.visible = false; r.userData.t = 9; becher.add(r); rides.push(r);
+  const n = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+  n.renderOrder = 11; n.visible = false; n.userData.t = 9; becher.add(n); nuages.push(n);
+}
+
+// ── support (potence), burette et pinces ──
+const support = new THREE.Group(); scene.add(support);
+const ROD = new THREE.Vector3(6, 0, -13.5);
+const socle = ombre(new THREE.Mesh(new RoundedBoxGeometry(15, 1.2, 8, 2, 0.3), gris)); socle.position.set(6, 0.6, -12.2); support.add(socle);
+const tige = ombre(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 50, 20), chrome)); tige.position.set(ROD.x, 26, ROD.z); support.add(tige);
+function pince(y, vers, rayon) {
+  const noix = ombre(new THREE.Mesh(new RoundedBoxGeometry(2, 2.2, 2, 2, 0.3), gris)); noix.position.set(ROD.x, y, ROD.z); support.add(noix);
+  const fin = new THREE.Vector3(vers.x, y, vers.z), dir = fin.clone().sub(new THREE.Vector3(ROD.x, y, ROD.z)).normalize();
+  support.add(ombre(entre(new THREE.Vector3(ROD.x, y, ROD.z), fin.clone().addScaledVector(dir, -rayon - 0.3), 0.32, chrome)));
+  const anneau = ombre(new THREE.Mesh(new THREE.TorusGeometry(rayon + 0.18, 0.2, 8, 28), gris)); anneau.rotation.x = Math.PI / 2; anneau.position.copy(fin); support.add(anneau);
+}
+const BX = 1.3, BZ = 0.4;                         // axe de la burette
+const Y0 = 44.5, PAR_ML = 0.46;                   // trait du zéro et hauteur d'1 mL (50 mL = 23 cm)
+const YPOINTE = PT + 11.6;                        // bout de la burette, au-dessus du bord du bécher
+pince(40, new THREE.Vector3(BX, 0, BZ), 0.62);
+pince(22.5, new THREE.Vector3(-1.6, 0, -1.5), 0.6);
+cible(support, 'support');
+
+const burette = new THREE.Group(); burette.position.set(BX, 0, BZ); scene.add(burette);
+const verreBur = verre(0.2);
+burette.add(enVerre(new THREE.CylinderGeometry(0.62, 0.62, 26, 32, 1, true).translate(0, 33.6, 0), verreBur, 6, 'burette'));
+burette.add(enVerre(new THREE.CylinderGeometry(0.62, 0.3, 1.0, 24, 1, true).translate(0, 20.1, 0), verreBur, 6, 'burette'));
+burette.add(enVerre(new THREE.CylinderGeometry(0.28, 0.28, 2.4, 16).translate(0, 18.6, 0), verreBur, 6, 'burette'));
+burette.add(enVerre(new THREE.CylinderGeometry(0.07, 0.26, YPOINTE > 0 ? 17.6 - YPOINTE : 1, 16).translate(0, (17.6 + YPOINTE) / 2, 0), verreBur, 6, 'burette'));
+const gradBur = toile(160, 2048, (g, w, h) => {
+  const y = V => (45.4 - (Y0 - V * PAR_ML)) / 24.4 * h;
+  g.fillStyle = '#14233f'; g.textBaseline = 'middle';
+  for (let V = 0; V <= 50; V++) {
+    const maj = V % 5 === 0; g.fillRect(8, y(V) - 2, maj ? 70 : 36, 4);
+    if (maj) { g.save(); g.translate(86, y(V)); g.scale(0.55, 1); g.font = '800 46px system-ui,sans-serif'; g.fillText(String(V), 0, 0); g.restore(); }
+  }
+  g.save(); g.translate(20, y(0) - 50); g.scale(0.55, 1); g.font = '700 30px system-ui,sans-serif'; g.fillText('mL', 0, 0); g.restore();
+});
+const gradBurM = new THREE.Mesh(new THREE.CylinderGeometry(0.635, 0.635, 24.4, 24, 1, true, -0.75, 1.5),
+  new THREE.MeshBasicMaterial({ map: gradBur, transparent: true, depthWrite: false }));
+gradBurM.position.y = 45.4 - 12.2; gradBurM.renderOrder = 11; burette.add(gradBurM);
+const burLiqMat = new THREE.MeshPhysicalMaterial({ color: 0xe2efff, transparent: true, opacity: 0.32, roughness: 0.1, depthWrite: false });
+const colonne = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 20).translate(0, 0.5, 0), burLiqMat);
+colonne.position.y = 20.6; colonne.renderOrder = 7; burette.add(colonne);
+const tigeLiq = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 20.6 - YPOINTE - 0.15, 12).translate(0, (20.6 + YPOINTE + 0.15) / 2, 0), burLiqMat);
+tigeLiq.renderOrder = 7; burette.add(tigeLiq);
+const menBur = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 20), new THREE.MeshBasicMaterial({ color: 0x223344, transparent: true, opacity: 0.55, depthWrite: false }));
+menBur.renderOrder = 8; burette.add(menBur);
+// robinet : barillet en verre et clé bleue (PTFE)
+const barillet = enVerre(new THREE.CylinderGeometry(0.42, 0.42, 1.8, 20).rotateX(Math.PI / 2).translate(0, 19.0, 0), verreBur, 6, 'robinet');
+burette.add(barillet);
+const cle = new THREE.Group(); cle.position.set(0, 19.0, 0); burette.add(cle);
+const bleu = new THREE.MeshStandardMaterial({ color: 0x1f6fd1, roughness: 0.35 });
+cle.add(ombre(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 2.4, 20).rotateX(Math.PI / 2), bleu)));
+const poignee = ombre(new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.42, 0.5, 2, 0.15), bleu)); poignee.position.z = 1.35; cle.add(poignee);
+const ecrou = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 16).rotateX(Math.PI / 2), bleu); ecrou.position.z = -1.15; cle.add(ecrou);
+cible(cle, 'robinet');
+burette.traverse(o => { if (o.isMesh && o.userData.cible && !cibles.includes(o)) cibles.push(o); });
+
+// ── sonde du pH-mètre et thermomètre (dans le bécher) ──
+const sonde = new THREE.Group(); sonde.position.set(-1.6, PT + 0.4, -1.5); scene.add(sonde);
+const verreSonde = verre(0.35, 0xeef6ff);
+sonde.add(enVerre(new THREE.SphereGeometry(0.36, 20, 14).translate(0, 0.45, 0), verreSonde, 9));
+sonde.add(enVerre(new THREE.CylinderGeometry(0.24, 0.24, 1.1, 16).translate(0, 1.2, 0), verreSonde, 9));
+const corpsSonde = ombre(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 16.4, 24).translate(0, 9.9, 0), noir));
+const jupe = ombre(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.9, 24, 1, true).translate(0, 1.2, 0), noir));
+jupe.material = noir.clone(); jupe.material.side = THREE.DoubleSide;
+const capuchon = ombre(new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.6, 1.2, 24).translate(0, 18.6, 0), gris));
+sonde.add(corpsSonde, jupe, capuchon);
+cible(sonde, 'sonde');
+const thermo = new THREE.Group(); scene.add(thermo);
+const TB = new THREE.Vector3(1.6, PT + 0.45, -1.2), TT = new THREE.Vector3(3.0, PT + 19.3, -3.9);
+thermo.position.copy(TB); thermo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), TT.clone().sub(TB).normalize());
+const longT = TT.distanceTo(TB);
+thermo.add(enVerre(new THREE.CylinderGeometry(0.27, 0.27, longT, 16).translate(0, longT / 2 + 0.3, 0), verre(0.3, 0xf4fbff), 9));
+const rouge = new THREE.MeshStandardMaterial({ color: 0xd0202a, roughness: 0.3, emissive: 0x400000 });
+thermo.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12).scale(1, 1.6, 1).translate(0, 0.35, 0), rouge));
+const colRouge = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 8).translate(0, 0.5, 0), rouge);
+colRouge.position.y = 0.7; thermo.add(colRouge);
+const echelle = new THREE.Mesh(new THREE.PlaneGeometry(0.34, longT - 2.5).translate(0, (longT - 2.5) / 2 + 1.6, -0.12),
+  new THREE.MeshBasicMaterial({ map: toile(32, 512, (g, w, h) => {
+    g.fillStyle = '#fafaf5'; g.fillRect(0, 0, w, h); g.fillStyle = '#222';
+    for (let i = 0; i <= 22; i++) g.fillRect(0, h - (i / 22) * h * 0.94 - 6, i % 2 ? 10 : 20, 3);
+  }) }));
+thermo.add(echelle);
+cible(thermo, 'thermo');
+const TMAXL = longT - 3.2;
+const hauteurColonne = T => 0.4 + Math.max(0, Math.min(110, T)) / 110 * TMAXL;
+
+// ── pH-mètre de paillasse ──
+const phm = new THREE.Group(); phm.position.set(13.8, 0, 6.5); phm.rotation.y = -0.45; scene.add(phm);
+const baseP = ombre(new THREE.Mesh(new RoundedBoxGeometry(8.5, 2.4, 7, 3, 0.5), gris)); baseP.position.y = 1.2; phm.add(baseP);
+const ecranB = ombre(new THREE.Mesh(new RoundedBoxGeometry(8.5, 4.6, 1.2, 3, 0.4), gris)); ecranB.position.set(0, 3.6, -1.6); ecranB.rotation.x = -0.75; phm.add(ecranB);
+const lcd = toile(512, 256, () => {});
+const lcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 3.4), new THREE.MeshBasicMaterial({ map: lcd, toneMapped: false }));
+lcdMesh.position.set(0, 0.2, 0.61); ecranB.add(lcdMesh);
+for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new RoundedBoxGeometry(1.6, 0.4, 1, 2, 0.15), i === 0 ? bleu : plastiqueBlanc); t.position.set(-2.5 + i * 2.5, 2.5, 2.2); phm.add(t); }
+cible(phm, 'phmetre');
+const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-1.6, PT + 19.2, -1.5), new THREE.Vector3(-1.6, PT + 21.5, -1.6), new THREE.Vector3(-0.2, PT + 22, -6),
+  new THREE.Vector3(7.5, PT + 15, -9), new THREE.Vector3(12.5, 6, -4), new THREE.Vector3(13.6, 2.2, 3.2)]), 60, 0.14, 6), noir);
+cable.castShadow = true; scene.add(cable);
+let lcdTxt = '';
+function dessineLCD() {
+  const plonge = volume() > 0 && volume() / AIRE > 0.95;
+  const t = (plonge && pH !== null ? fr(pH, 2) : '- - - -') + '|' + fr(temp, 1);
+  if (t === lcdTxt) return; lcdTxt = t;
+  const g = lcd.userData.g, w = 512, h = 256;
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#c7d9b8'); gr.addColorStop(1, '#a9bf98');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1c2a1c'; g.font = '700 46px system-ui,sans-serif'; g.fillText('pH', 28, 70);
+  g.font = '800 128px "Courier New",monospace'; g.textAlign = 'right'; g.fillText(t.split('|')[0], w - 26, 150); g.textAlign = 'left';
+  g.font = '700 40px system-ui,sans-serif'; g.fillText(t.split('|')[1] + ' °C', 28, 228);
+  g.font = '700 26px system-ui,sans-serif'; g.fillText(plonge ? 'MESURE' : 'SONDE HORS DU LIQUIDE', 230, 226);
+  lcd.needsUpdate = true;
+}
+
+// ── flacons sur les étagères ──
+function picto(g, cx, cy, s) {                    // pictogramme SGH05 « corrosif » (simplifié)
+  g.save(); g.translate(cx, cy);
+  g.beginPath(); g.moveTo(0, -s); g.lineTo(s, 0); g.lineTo(0, s); g.lineTo(-s, 0); g.closePath();
+  g.fillStyle = '#fff'; g.fill(); g.lineWidth = s * 0.13; g.lineJoin = 'round'; g.strokeStyle = '#d0021b'; g.stroke();
+  const u = s / 10; g.fillStyle = '#000';
+  for (const [x, a] of [[-2.8 * u, 0.55], [2.8 * u, -0.55]]) { g.save(); g.translate(x, -4.6 * u); g.rotate(a); g.fillRect(-0.7 * u, -1.8 * u, 1.4 * u, 3.4 * u); g.restore(); }
+  for (const x of [-2.2 * u, 2.2 * u]) for (const y of [-0.8 * u, 0.9 * u]) { g.beginPath(); g.arc(x, y, 0.5 * u, 0, 7); g.fill(); }
+  g.fillRect(-5.4 * u, 2.4 * u, 4.4 * u, 1.4 * u); g.fillRect(0.9 * u, 2.4 * u, 4.6 * u, 1.4 * u);
+  g.fillRect(-5.2 * u, 4.4 * u, 10.4 * u, 0.9 * u);
+  g.restore();
+}
+function etiquette(f, W, H) {
+  return toile(W, H, (g) => {
+    g.fillStyle = '#fbfaf3'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#0E3B2E'; g.fillRect(0, 0, W, H * 0.19);
+    g.fillStyle = '#F2B544'; g.font = `800 ${H * 0.1}px system-ui,sans-serif`; g.textBaseline = 'middle'; g.fillText('LABO BARRO', W * 0.06, H * 0.1);
+    const large = f.picto ? W * 0.6 : W * 0.88;
+    g.fillStyle = '#12261f'; let t = H * 0.16; g.font = `800 ${t}px system-ui,sans-serif`;
+    const mots = f.nom.split(' '), lignes = []; let l = '';
+    for (const m of mots) { const e = l ? l + ' ' + m : m; if (g.measureText(e).width > large && l) { lignes.push(l); l = m; } else l = e; }
+    lignes.push(l);
+    lignes.slice(0, 3).forEach((s, i) => g.fillText(s, W * 0.06, H * (0.32 + i * 0.16)));
+    const y2 = H * (0.32 + Math.min(lignes.length, 3) * 0.16);
+    g.fillStyle = '#2b4a3f'; g.font = `600 ${H * 0.095}px system-ui,sans-serif`; g.fillText(f.formule, W * 0.06, y2 + H * 0.02);
+    g.fillStyle = '#185C47'; g.font = `800 ${H * 0.11}px system-ui,sans-serif`; g.fillText(f.conc, W * 0.06, y2 + H * 0.15);
+    if (f.picto) picto(g, W * 0.82, H * 0.5, H * 0.2);
+    if (f.indic) { g.fillStyle = `rgb(${f.liq.map(v => v * 255 | 0)})`; g.fillRect(W * 0.8, H * 0.28, W * 0.12, H * 0.12); }
+  });
+}
+const FL = {};
+const liqFlaconMat = c => new THREE.MeshPhysicalMaterial({ color: new THREE.Color(...c), transparent: true, opacity: c[0] + c[1] + c[2] > 2.6 ? 0.22 : 0.85, roughness: 0.1, depthWrite: false });
+for (const [id, f] of Object.entries(FLACONS)) {
+  const g = new THREE.Group();
+  let h, cap, nez = null;
+  if (!f.indic) {                                  // flacon de réactif (verre ou plastique)
+    const pts = [[0.001, 0], [1.95, 0], [2.15, 0.12], [2.2, 0.4], [2.2, 7.4], [2.05, 8.4], [1.55, 9.2], [0.95, 9.7], [0.85, 10], [0.85, 10.9]]
+      .map(([r, y]) => new THREE.Vector2(r, y));
+    const geo = new THREE.LatheGeometry(pts, 36);
+    if (f.plastique) g.add(ombre(new THREE.Mesh(geo, plastiqueBlanc)));
+    else {
+      g.add(enVerre(geo, verre(0.2), 1));
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(2.08, 2.08, 6.8, 32).translate(0, 3.75, 0), liqFlaconMat(f.liq)); l.renderOrder = 2; g.add(l);
+    }
+    cap = ombre(new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 1.5, 28).translate(0, 11.2, 0), new THREE.MeshStandardMaterial({ color: f.bouchon, roughness: 0.4 })));
+    const et = new THREE.Mesh(new THREE.CylinderGeometry(2.228, 2.228, 4.2, 32, 1, true, -1.0, 2.0).translate(0, 4.3, 0),
+      new THREE.MeshStandardMaterial({ map: etiquette(f, 512, 486), roughness: 0.8 }));
+    g.add(cap, et); h = 10.9;
+  } else {                                         // flacon compte-gouttes
+    const pts = [[0.001, 0], [1.2, 0], [1.3, 0.15], [1.3, 4.3], [1.1, 4.9], [0.55, 5.25], [0.5, 5.6]].map(([r, y]) => new THREE.Vector2(r, y));
+    const corps = new THREE.LatheGeometry(pts, 28);
+    g.add(enVerre(corps, verre(0.4, 0xf4f4ee), 1));
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.16, 3.6, 24).translate(0, 2.0, 0), liqFlaconMat(f.liq)); l.renderOrder = 2; g.add(l);
+    nez = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.5, 1.3, 16).translate(0, 6.2, 0), plastiqueBlanc); g.add(nez);
+    cap = ombre(new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 1.6, 20).translate(0, 6.4, 0), new THREE.MeshStandardMaterial({ color: f.bouchon, roughness: 0.4 })));
+    const et = new THREE.Mesh(new THREE.CylinderGeometry(1.318, 1.318, 2.7, 28, 1, true, -1.1, 2.2).translate(0, 2.3, 0),
+      new THREE.MeshStandardMaterial({ map: etiquette(f, 512, 440), roughness: 0.8 }));
+    g.add(cap, et); h = 6.85;
+  }
+  g.position.set(f.x, Y_ETAGE[f.etage], -17); scene.add(g); cible(g, 'flacon:' + id);
+  FL[id] = { g, h, cap, p0: g.position.clone(), q0: g.quaternion.clone(), leve: 0 };
+}
+const anneauSel = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.13, 8, 40), new THREE.MeshStandardMaterial({ color: 0xF2B544, emissive: 0xF2B544, emissiveIntensity: 0.6 }));
+anneauSel.rotation.x = Math.PI / 2; anneauSel.visible = false; scene.add(anneauSel);
+
+// ── filets de liquide, gouttes, vapeur ──
+const rayures = toile(16, 128, (g, w, h) => { for (let y = 0; y < h; y++) { const l = 200 + 55 * Math.sin(y / h * Math.PI * 6) ** 2; g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(0, y, w, 1); } });
+rayures.wrapS = rayures.wrapT = THREE.RepeatWrapping;
+function filet(r) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.8, 1, 10, 1, true).translate(0, -0.5, 0),
+    new THREE.MeshBasicMaterial({ color: 0xdfefff, map: rayures.clone(), transparent: true, opacity: 0.6, depthWrite: false }));
+  m.material.map.needsUpdate = true; m.renderOrder = 16; m.visible = false; scene.add(m); return m;
+}
+const filetFlacon = filet(0.2), filetBur = filet(0.06);
+const gouttes = [];
+const gouttePool = Array.from({ length: 12 }, () => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8).scale(1, 1.35, 1), new THREE.MeshPhysicalMaterial({ color: 0xe0efff, transparent: true, opacity: 0.75, roughness: 0.05, depthWrite: false }));
+  m.renderOrder = 16; m.visible = false; scene.add(m); return m;
+});
+const vapeurTex = toile(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,0.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+const vapeurs = Array.from({ length: 6 }, (_, i) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: vapeurTex, transparent: true, opacity: 0, depthWrite: false }));
+  s.userData.t = i / 6; s.renderOrder = 17; scene.add(s); return s;
+});
+
+// ───────────── couleur du liquide ─────────────
+const couleurCible = new THREE.Color(0xddeeff), couleurVue = new THREE.Color(0xddeeff);
+let opaciteCible = 0.25;
+function couleurA(p) {                             // couleur [r,g,b] de la solution au pH p, + opacité
+  let c = [1, 1, 1], indic = false;
+  const V = Math.max(volume(), 0.001);
+  for (const k of ['bbt', 'phen', 'bissap']) if (b.ind[k] > 0) {
+    indic = true;
+    const s = 0.62 + 0.3 * Math.min(1, (b.ind[k] / V) / 0.002);       // plus d'indicateur = couleur plus franche
+    const ci = degrade(INDIC[k].stops, p);
+    c = c.map((v, i) => v * (1 - s + s * ci[i]));
+  }
+  if (!indic) return [[0.86, 0.94, 1], 0.22];
+  return [c, 0.24 + 0.66 * (1 - Math.min(...c))];
+}
+function nomsCouleur() {
+  if (volume() <= 0) return 'vide';
+  const l = ['bbt', 'phen', 'bissap'].filter(k => b.ind[k] > 0).map(k => `${INDIC[k].teinte(pH)} (${INDIC[k].nom})`);
+  return l.length ? l.join(' + ') : 'incolore (sans indicateur)';
+}
+
+// ───────────── interface ─────────────
+let minuteInfo;
+function montrer(titre, texte, duree = 5200) {
+  $('iNom').textContent = titre; $('iTxt').textContent = texte; $('info').classList.add('vu');
+  clearTimeout(minuteInfo); minuteInfo = setTimeout(() => $('info').classList.remove('vu'), duree);
+}
+$('info').onclick = () => $('info').classList.remove('vu');
+$('contenu').onclick = () => { $('contenu').classList.toggle('replie'); $('flecheC').textContent = $('contenu').classList.contains('replie') ? '▸' : '▾'; setTimeout(cadre, 30); };
+if (innerWidth < 600 || innerHeight < 700) { $('contenu').classList.add('replie'); $('flecheC').textContent = '▸'; }
+
+function majPanneau() {
+  const V = volume();
+  $('cVol').textContent = fr(V, 2) + ' mL';
+  $('cPH').textContent = pH === null ? '—' : fr(pH, 2);
+  $('cT').textContent = fr(temp, 1) + ' °C';
+  $('cCoul').textContent = nomsCouleur();
+  const [c, o] = V > 0 ? couleurA(pH ?? 7) : [[1, 1, 1], 0];
+  $('pastille').style.background = V > 0 ? `rgb(${c.map(v => v * 255 | 0)})` : 'transparent';
+  const ind = ['bbt', 'phen', 'bissap'].filter(k => b.ind[k] > 0).map(k => `${FLACONS[k].court} ${Math.round(b.ind[k] / V_GOUTTE)} gouttes`);
+  $('cMmol').innerHTML = `CH₃COOH <b>${fr(b.nAc)}</b> · NaOH <b>${fr(b.nNaOH)}</b> · HCl <b>${fr(b.nHCl)}</b> mmol introduites`;
+  $('cDetail').innerHTML =
+    `Eau : ${fr(b.vEau, 1)} mL · Vinaigre : ${fr(b.vVin, 1)} mL · Indicateurs : ${ind.length ? ind.join(', ') : 'aucun'}<br>` +
+    `Burette : ${bur.espece === 'soude' ? 'soude' : 'HCl'} 0,1 mol/L — lecture <b>${fr(bur.lu, 2)} mL</b><br>` +
+    `<small>pH calculé à 25 °C (équilibre des charges, Ka = 1,8×10⁻⁵, Ke = 10⁻¹⁴). Température : effet simplifié.</small>`;
+  dessineLCD();
+}
+
+// courbe pH = f(V) dessinée en direct
+let courbeSale = true;
+const graphe = $('graphe'), gg = graphe.getContext('2d');
+function dessineCourbe() {
+  const montre = b.courbe.length > 0 || etape === 3;
+  $('courbe').hidden = !montre; if (!montre) return;
+  const r = graphe.getBoundingClientRect(), d = Math.min(devicePixelRatio, 2);
+  if (graphe.width !== Math.round(r.width * d)) { graphe.width = Math.round(r.width * d); graphe.height = Math.round(r.height * d); }
+  const W = graphe.width / d, H = graphe.height / d;
+  gg.setTransform(d, 0, 0, d, 0, 0); gg.clearRect(0, 0, W, H);
+  const ve = veq();
+  const vmax = Math.max(20, Math.ceil(Math.max(b.vBur * 1.1, ve ? ve * 1.25 : 0) / 10) * 10);
+  const g0 = 22, d0 = 6, h0 = 4, bas = H - 16;
+  const X = v => g0 + (v / vmax) * (W - g0 - d0), Y = p => bas - (p / 14) * (bas - h0);
+  gg.fillStyle = 'rgba(60,160,80,0.14)'; gg.fillRect(g0, Y(7.6), W - g0 - d0, Y(6.0) - Y(7.6));    // zone verte du BBT
+  gg.strokeStyle = '#c9d2cd'; gg.lineWidth = 1; gg.font = '10px system-ui'; gg.fillStyle = '#5a6b63';
+  for (const p of [0, 7, 14]) { gg.beginPath(); gg.moveTo(g0, Y(p)); gg.lineTo(W - d0, Y(p)); gg.stroke(); gg.fillText(String(p), 4, Y(p) + 3); }
+  gg.textAlign = 'center';
+  for (let v = 0; v <= vmax; v += vmax <= 40 ? 10 : 20) gg.fillText(String(v), X(v), H - 3);
+  gg.textAlign = 'left';
+  if (ve && ve <= vmax) {
+    gg.setLineDash([4, 3]); gg.strokeStyle = '#185C47'; gg.beginPath(); gg.moveTo(X(ve), h0); gg.lineTo(X(ve), bas); gg.stroke(); gg.setLineDash([]);
+    gg.fillStyle = '#185C47'; gg.fillText('Vₑ', X(ve) + 3, h0 + 10);
+  }
+  if (b.courbe.length) {
+    gg.strokeStyle = '#d0412b'; gg.lineWidth = 2; gg.beginPath();
+    b.courbe.forEach(([v, p], i) => i ? gg.lineTo(X(v), Y(p)) : gg.moveTo(X(v), Y(p))); gg.stroke();
+    const [v, p] = b.courbe[b.courbe.length - 1];
+    gg.fillStyle = '#F2B544'; gg.strokeStyle = '#0E3B2E'; gg.beginPath(); gg.arc(X(v), Y(p), 3.5, 0, 7); gg.fill(); gg.stroke();
+  }
+  let saut = '';
+  if (b.courbe.length > 4) {                       // saut de pH : là où la pente est la plus forte
+    let best = 0, vb = 0;
+    for (let i = 1; i < b.courbe.length; i++) {
+      const dv = b.courbe[i][0] - b.courbe[i - 1][0]; if (dv < 0.04) continue;
+      const s = (b.courbe[i][1] - b.courbe[i - 1][1]) / dv; if (Math.abs(s) > best) { best = Math.abs(s); vb = (b.courbe[i][0] + b.courbe[i - 1][0]) / 2; }
+    }
+    if (best > 2) saut = ` · saut de pH observé vers ${fr(vb, 1)} mL`;
+  }
+  $('cVe').textContent = ve ? `Équivalence calculée : Vₑ = ${fr(ve, 1)} mL${saut}` : 'Ajoute un acide dans le bécher pour prévoir l\'équivalence.';
+}
+
+// ───────────── missions ─────────────
+const vert = () => pH !== null && pH >= 6.0 && pH <= 7.6;
+const ETAPES = [
+  ['Sécurité d\'abord : enfile la blouse, les lunettes et les gants.', () => epiOk()],
+  ['Verse 50 mL d\'eau distillée, puis ajoute du BBT (bleu de bromothymol). Vert : c\'est neutre.',
+    () => b.ind.bbt > 0 && b.vEau >= 45 && b.vEau <= 60 && b.nAc + b.nHCl + b.nNaOH === 0 && vert()],
+  ['Ajoute 10 mL de vinaigre blanc : le BBT devient jaune, c\'est acide.',
+    () => b.ind.bbt > 0 && b.vVin >= 9.5 && pH < 6.0],
+  ['Neutralise : verse la soude avec la burette, goutte à goutte, jusqu\'au vert.',
+    () => b.ind.bbt > 0 && b.nAc > 0 && b.vBur > 0 && bur.espece === 'soude' && vert()],
+  ['Bonus : touche « Vider et rincer », puis refais le test avec l\'infusion de bissap à la place du BBT.',
+    () => b.ind.bissap > 0 && b.ind.bbt === 0 && b.nAc > 0 && b.rougeVu && pH >= 6.0],   // rouge → violet
+];
+const MESSAGES = [
+  ['Bien équipé !', 'Blouse, lunettes, gants : tu peux toucher les flacons. Touche le flacon d\'eau distillée sur l\'étagère.'],
+  ['Vert : c\'est neutre !', 'L\'eau pure a un pH de 7. Le BBT est vert entre 6,0 et 7,6.'],
+  ['Jaune : c\'est acide !', 'Le vinaigre contient de l\'acide acétique. Le pH est descendu sous 6,0, donc le BBT est jaune.'],
+  null,
+  ['Le bissap a changé de couleur !', 'Rouge dans l\'acide, puis violet vers le neutre, et vert si tu continues avec la soude.'],
+];
+let etape = 0, fini = false;
+function majMission() {
+  while (etape < ETAPES.length && ETAPES[etape][1]()) {
+    const m = etape === 3
+      ? ['Vert : neutralisé !', `Tu as versé ${fr(b.vBur, 2)} mL de soude. Équivalence calculée : Vₑ = ${fr(veq() ?? 0, 1)} mL. Le BBT vire un peu avant l'équivalence : avec un acide faible, le pH à l'équivalence est vers 8,7.`]
+      : MESSAGES[etape];
+    etape++; parle('etape:' + etape);
+    if (m) montrer(m[0], m[1], 7000);
+    if (navigator.vibrate) navigator.vibrate(40);
+  }
+  if (etape >= ETAPES.length && !fini) { fini = true; setTimeout(() => $('bravo').classList.add('vu'), 2600); parle('termine'); }
+  $('mNum').textContent = Math.min(etape, ETAPES.length - 1);
+  let t = etape < ETAPES.length ? ETAPES[etape][0] : 'Mission réussie ! Explore librement.';
+  if (etape === 3 && pH > 7.6 && b.ind.bbt > 0) t = 'Bleu : tu as dépassé le vert ! Ajoute 1 mL de vinaigre, puis reprends goutte à goutte.';
+  if (etape === 3 && bur.lu >= 50 - 1e-9) t = 'La burette est vide : touche « Remplir la burette », puis continue.';
+  if ($('mTxt').textContent !== t) $('mTxt').textContent = t;
+  $('mBarre').style.width = (100 * etape / ETAPES.length) + '%';
+  $('ligneEPI').hidden = epiOk(); $('ligneFlacon').hidden = !epiOk();
+  $('epi').textContent = (epi.blouse ? '🥼' : '') + (epi.lunettes ? '🥽' : '') + (epi.gants ? '🧤' : '');
+  sale = true;
+}
+
+// ───────────── commandes ─────────────
+for (const [k, id] of [['blouse', 'eBlouse'], ['lunettes', 'eLunettes'], ['gants', 'eGants']])
+  $(id).onclick = () => { epi[k] = true; $(id).classList.add('actif'); majMission(); setTimeout(cadre, 30); };
+const securite = () => { if (epiOk()) return true; montrer('Sécurité d\'abord !', 'Enfile la blouse, les lunettes et les gants avant de toucher les produits.'); return false; };
+
+function choisir(id) {
+  if (!securite()) return;
+  selection = id; const f = FLACONS[id];
+  montrer(f.nom, f.info, 6500);
+  $('fNom').textContent = f.court;
+  for (const k of ['v1', 'v10', 'v50']) { $(k).hidden = !!f.indic; $(k).disabled = false; }
+  $('vG').hidden = !f.indic; $('vG').textContent = `+${f.gouttes} gouttes`;
+}
+for (const [k, v] of [['v1', 1], ['v10', 10], ['v50', 50]]) $(k).onclick = () => selection && verser(selection, v);
+$('vG').onclick = () => selection && verser(selection, FLACONS[selection].gouttes * V_GOUTTE);
+
+$('bRemplir').onclick = () => {
+  if (!securite()) return;
+  bur.filet = false;
+  const esp = selection === 'hcl' ? 'hcl' : 'soude';
+  bur.espece = esp; bur.cibleLu = 0;
+  montrer('Burette remplie', `${esp === 'soude' ? 'Soude' : 'Acide chlorhydrique'} à 0,1 mol/L, ajustée au zéro. ${esp === 'hcl' ? '(Choisis le flacon de soude avant de remplir pour revenir à la soude.)' : ''}`);
+  sale = true; courbeSale = true; majMission();
+};
+$('bChauffe').onclick = () => basculeChauffe();
+function basculeChauffe() {
+  if (!securite()) return;
+  chauffe = !chauffe; $('bChauffe').classList.toggle('actif', chauffe); $('bChauffe').textContent = chauffe ? 'Arrêter de chauffer' : 'Chauffer';
+  if (chauffe) montrer('Plaque chauffante', 'Attention, la plaque devient brûlante. Effet simplifié et accéléré : le pH reste calculé à 25 °C.');
+}
+$('bVider').onclick = () => {
+  if (versement) return;
+  attente.length = 0; bur.filet = false; b = vide(); temp = 25; recalc(); courbeSale = true;
+  montrer('Vidé et rincé', 'Le bécher est vidé, rincé à l\'eau distillée et égoutté. Il est prêt.');
+  majMission();
+};
+$('bSalle').onclick = $('bSalle2').onclick = () => { location.href = 'salle.html'; };
+$('bLibre').onclick = () => $('bravo').classList.remove('vu');
+
+// robinet : toucher = une goutte ; appui long = un filet
+let minuteFilet = null;
+const rob = $('bRobinet');
+rob.addEventListener('contextmenu', e => e.preventDefault());
+rob.addEventListener('pointerdown', e => {
+  e.preventDefault(); if (!securite()) return;
+  try { rob.setPointerCapture(e.pointerId); } catch (_) {}
+  clearTimeout(minuteFilet);
+  minuteFilet = setTimeout(() => {
+    minuteFilet = null;
+    if (bur.lu < 50 - 1e-9) { bur.filet = true; bur.tFilet = 0; rob.classList.add('ouvert'); }
+    else { montrer('Burette vide', 'Touche « Remplir la burette » pour continuer.'); majMission(); }
+  }, 320);
+});
+const lacheRobinet = () => {
+  if (minuteFilet) { clearTimeout(minuteFilet); minuteFilet = null; goutteBurette(); }
+  bur.filet = false; rob.classList.remove('ouvert');
+};
+rob.addEventListener('pointerup', lacheRobinet);
+rob.addEventListener('pointercancel', () => { clearTimeout(minuteFilet); minuteFilet = null; bur.filet = false; rob.classList.remove('ouvert'); });
+
+function goutteBurette() {
+  if (!epiOk()) return;
+  if (bur.lu + V_GOUTTE > 50 + 1e-9) { montrer('Burette vide', 'Touche « Remplir la burette » pour continuer.'); majMission(); return; }
+  if (volume() + V_GOUTTE > V_MAX) { plein(); return; }
+  bur.lu += V_GOUTTE; ouvertureFlash = 0.18; sale = true;
+  lacheGoutte(new THREE.Vector3(BX, YPOINTE - 0.15, BZ), bur.espece, V_GOUTTE, true, [0.88, 0.94, 1]);
+}
+let ouvertureFlash = 0;
+
+// gouttes qui tombent : le volume est ajouté au contact du liquide
+function lacheGoutte(pos, espece, vol, burette, coul) {
+  const m = gouttePool.find(x => !x.visible); if (!m) { ajoute(espece, vol, burette); return; }
+  m.visible = true; m.position.copy(pos); m.material.color.setRGB(...coul);
+  gouttes.push({ m, vy: 0, espece, vol, burette });
+}
+const surfaceY = () => PT + FOND + volume() / AIRE;
+
+// versement depuis un flacon : le flacon vient au-dessus du bécher, s'incline, verse, puis repart
+let versement = null;
+const attente = [];                                  // versements demandés pendant qu'un autre est en cours
+function verser(id, vol) {
+  if (!securite()) return;
+  if (versement) { if (attente.length < 4) attente.push([id, vol]); return; }
+  if (volume() + vol > V_MAX + 1e-9) { plein(); return; }
+  const f = FLACONS[id], F = FL[id];
+  const theta = f.indic ? Math.PI : 2.0;
+  const dir = new THREE.Vector3(Math.sin(theta), Math.cos(theta), 0);
+  const M = f.indic ? new THREE.Vector3(-1.9, PT + 12.4, 1.2) : new THREE.Vector3(-2.1, PT + 11.9, 1.4);
+  const pP = M.clone().addScaledVector(dir, -F.h);
+  const qP = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -theta));
+  const s = F.p0.clone().add(new THREE.Vector3(0, F.leve, 0));
+  const c = new THREE.Vector3(s.x, Math.max(s.y, pP.y) + 7, 15);
+  versement = { id, f, F, vol, reste: vol, phase: 'aller', t: 0, s, c, pP, qP, M,
+    duree: f.indic ? f.gouttes * 0.13 + 0.25 : vol <= 1 ? 0.5 : vol <= 10 ? 0.9 : 1.6, lache: 0 };
+}
+const bez = (a, c, p, t) => new THREE.Vector3().copy(a).multiplyScalar((1 - t) ** 2).addScaledVector(c, 2 * t * (1 - t)).addScaledVector(p, t * t);
+const lisse = t => t * t * (3 - 2 * t);
+function animeVersement(dt) {
+  const v = versement; if (!v) return;
+  const { F } = v;
+  if (v.phase === 'aller' || v.phase === 'retour') {
+    v.t = Math.min(1, v.t + dt / 0.75);
+    const u = v.phase === 'aller' ? lisse(v.t) : 1 - lisse(v.t);
+    F.g.position.copy(bez(v.s, v.c, v.pP, u));
+    F.g.quaternion.copy(F.q0).slerp(v.qP, lisse(Math.min(1, Math.max(0, (u - 0.45) / 0.55))));
+    if (v.t >= 1) {
+      if (v.phase === 'aller') { v.phase = 'verse'; v.t = 0; F.cap.visible = false; }
+      else { F.g.position.copy(v.s); F.g.quaternion.copy(F.q0); F.cap.visible = true; versement = null; if (attente.length) verser(...attente.shift()); }
+    }
+    return;
+  }
+  // phase « verse »
+  v.t += dt;
+  F.g.position.copy(v.pP).add(new THREE.Vector3(0, Math.sin(v.t * 9) * 0.04, 0));
+  if (v.f.indic) {
+    const n = Math.round(v.vol / V_GOUTTE);
+    while (v.lache < n && v.t > 0.15 + v.lache * 0.13) {
+      v.lache++; lacheGoutte(v.M.clone().add(new THREE.Vector3(0, -0.15, 0)), v.id, V_GOUTTE, false, v.f.liq);
+    }
+    if (v.lache >= n && v.t > v.duree) { v.phase = 'retour'; v.t = 0; F.cap.visible = true; }
+  } else {
+    const dv = Math.min(v.reste, v.vol * dt / v.duree);
+    if (dv > 0 && !ajoute(v.id, dv)) v.reste = 0; else v.reste -= dv;
+    const haut = v.M.y - 0.1, basY = Math.max(surfaceY(), PT + FOND);
+    filetFlacon.visible = v.reste > 1e-6;
+    filetFlacon.position.set(v.M.x + 0.05, haut, v.M.z); filetFlacon.scale.set(1, haut - basY, 1);
+    filetFlacon.material.color.setRGB(...(v.f.liq || [0.95, 0.95, 0.95]));
+    filetFlacon.material.map.offset.y -= dt * 3;
+    if (v.reste <= 1e-6) { filetFlacon.visible = false; v.phase = 'retour'; v.t = 0; F.cap.visible = true; ride(v.M.x, v.M.z, 1.6); }
+    else if (Math.random() < dt * 8) ride(v.M.x + (Math.random() - 0.5) * 0.4, v.M.z + (Math.random() - 0.5) * 0.4, 1.2);
+  }
+}
+function ride(x, z, taille = 1) {
+  const r = rides.find(o => o.userData.t >= 1) || rides[0];
+  r.userData.t = 0; r.userData.taille = taille; r.position.set(x, surfaceY() - PT + 0.03, z); r.visible = volume() > 0.3;
+}
+function nuage(x, z, coul) {
+  const n = nuages.find(o => o.userData.t >= 1) || nuages[0];
+  n.userData.t = 0; n.position.set(x, surfaceY() - PT - 0.35, z); n.material.color.setRGB(...coul);
+  n.visible = volume() > 2;
+}
+
+// toucher un objet dans la 3D
+const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+let depart = null;
+canvas.addEventListener('pointerdown', e => depart = [e.clientX, e.clientY, performance.now()]);
+canvas.addEventListener('pointerup', e => {
+  if (!depart || Math.hypot(e.clientX - depart[0], e.clientY - depart[1]) > 8 || performance.now() - depart[2] > 450) return;
+  pt.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  camera.updateMatrixWorld(); ray.setFromCamera(pt, camera);
+  const h = ray.intersectObjects(cibles, false)[0];
+  if (!h) return;
+  const id = h.object.userData.cible;
+  if (id.startsWith('flacon:')) return choisir(id.slice(7));
+  const [n, t] = PIECES[id] || ['', ''];
+  if (id === 'robinet') { if (securite()) goutteBurette(); montrer(n, t, 3500); return; }
+  if (id === 'plaque') { basculeChauffe(); if (!chauffe) montrer(n, t); return; }
+  if (id === 'phmetre' || id === 'sonde') return montrer(n, t + (pH !== null ? ` Mesure : pH ${fr(pH, 2)}.` : ''));
+  if (id === 'thermo') return montrer(n, `${t} Il indique ${fr(temp, 1)} °C.`);
+  montrer(n, t);
+});
+
+// ───────────── cadrage adapté à l'écran ─────────────
+const LARGEUR = 31, HAUTEUR = 40;
+let premierCadre = true;
+function cadre() {
+  const W = innerWidth, H = innerHeight;
+  rendu.setSize(W, H);
+  camera.aspect = W / H;
+  const haut = $('pile').getBoundingClientRect().bottom + 4;
+  const basUI = H - $('commandes').getBoundingClientRect().top + 4;
+  const libre = Math.max(H * 0.35, H - haut - basUI);
+  camera.setViewOffset(W, H, 0, (basUI - haut) / 2, W, H);
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const dist = Math.max((HAUTEUR / 2) / (t * libre / H), (LARGEUR / 2) / (t * W / H));
+  ctrl.minDistance = dist * 0.38; ctrl.maxDistance = dist * 1.2;
+  if (premierCadre) {
+    premierCadre = false;
+    camera.position.copy(ctrl.target).add(new THREE.Vector3().setFromSphericalCoords(dist, 1.2, 0));
+  } else {
+    const off = camera.position.clone().sub(ctrl.target);
+    if (off.length() > ctrl.maxDistance) camera.position.copy(ctrl.target).add(off.setLength(ctrl.maxDistance));
+  }
+  camera.updateProjectionMatrix();
+  const hc = $('commandes').getBoundingClientRect().height;
+  $('courbe').style.bottom = (hc + 8) + 'px';
+  $('info').style.bottom = (hc + 8) + 'px';
+  courbeSale = true;
+}
+addEventListener('resize', cadre);
+
+// ───────────── animation ─────────────
+const horloge = new THREE.Clock();
+let premier = true, tPanneau = 0, rotCle = 0;
+function boucle() {
+  const dt = Math.min(horloge.getDelta(), 0.05), now = performance.now();
+  ctrl.update();
+
+  // filet de la burette
+  if (bur.filet) {
+    bur.tFilet += dt;
+    const debit = Math.min(2.5, 0.4 + 1.2 * bur.tFilet);           // mL/s (simulation)
+    const dv = Math.min(debit * dt, 50 - bur.lu);
+    if (dv <= 1e-6) { bur.filet = false; rob.classList.remove('ouvert'); montrer('Burette vide', 'Touche « Remplir la burette » pour continuer.'); majMission(); }
+    else if (ajoute(bur.espece, dv, true)) { bur.lu += dv; if (Math.random() < dt * 6) ride(BX, BZ, 0.8); }
+  }
+  if (bur.cibleLu !== null) { bur.lu += (bur.cibleLu - bur.lu) * Math.min(1, dt * 5); if (Math.abs(bur.lu - bur.cibleLu) < 0.01) { bur.lu = bur.cibleLu; bur.cibleLu = null; } sale = true; }
+  const ouvert = bur.filet ? 1 : ouvertureFlash > 0 ? 0.6 : 0;
+  ouvertureFlash = Math.max(0, ouvertureFlash - dt);
+  rotCle += (ouvert * Math.PI / 2 - rotCle) * Math.min(1, dt * 14); cle.rotation.z = rotCle;
+  const yNiv = Y0 - bur.lu * PAR_ML;
+  colonne.scale.y = Math.max(0.01, yNiv - 20.6); menBur.position.y = yNiv - 0.05; menBur.visible = bur.lu < 50;
+  const sY = surfaceY();
+  filetBur.visible = bur.filet;
+  if (bur.filet) { filetBur.position.set(BX, YPOINTE - 0.05, BZ); filetBur.scale.set(1, YPOINTE - sY, 1); filetBur.material.map.offset.y -= dt * 4; }
+
+  animeVersement(dt);
+
+  // gouttes
+  for (let i = gouttes.length - 1; i >= 0; i--) {
+    const g = gouttes[i]; g.vy -= 420 * dt; g.m.position.y += g.vy * dt;
+    if (g.m.position.y <= surfaceY() + 0.05) {
+      g.m.visible = false; gouttes.splice(i, 1);
+      if (ajoute(g.espece, g.vol, g.burette)) {
+        ride(g.m.position.x, g.m.position.z - 0, 1);
+        // couleur locale au point d'impact : la goutte mélangée à ~1 mL de solution (effet visuel)
+        const V = volume(), loc = Math.min(1, 1 / Math.max(V, 1));
+        const pl = calculePH({ V: 1 + g.vol, nAc: b.nAc * loc, nHCl: b.nHCl * loc + (g.espece === 'hcl' ? g.vol * C_HCL : 0),
+          nNaOH: b.nNaOH * loc + (g.espece === 'soude' ? g.vol * C_NAOH : 0) });
+        if (pl !== null && Math.abs(pl - (pH ?? 7)) > 0.5) nuage(g.m.position.x, g.m.position.z, couleurA(pl)[0]);
+      }
+    }
+  }
+  for (const r of rides) if (r.userData.t < 1) {
+    r.userData.t += dt / 0.7; const s = (0.15 + r.userData.t * 1.3) * (r.userData.taille || 1);
+    r.scale.set(s, 1, s); r.material.opacity = 0.45 * (1 - r.userData.t); if (r.userData.t >= 1) r.visible = false;
+  }
+  for (const n of nuages) if (n.userData.t < 1) {
+    n.userData.t += dt / 1.3; const s = 0.4 + n.userData.t * 1.6;
+    n.scale.set(s, s * 0.45, s); n.material.opacity = 0.75 * (1 - n.userData.t); if (n.userData.t >= 1) n.visible = false;
+  }
+
+  // liquide du bécher : niveau et couleur
+  const V = volume();
+  liquide.visible = V > 0.05;
+  if (liquide.visible) {
+    const hL = V / AIRE;
+    corpsLiq.scale.y = hL; menisque.position.y = hL;
+    const [c, o] = couleurA(pH ?? 7);
+    couleurCible.setRGB(...c); opaciteCible = o;
+  }
+  couleurVue.lerp(couleurCible, Math.min(1, dt * 3.5));
+  liqMat.color.copy(couleurVue); menisque.material.color.copy(couleurVue);
+  liqMat.opacity += (opaciteCible - liqMat.opacity) * Math.min(1, dt * 3.5); menisque.material.opacity = liqMat.opacity;
+  liqMat.emissive.copy(couleurVue).multiplyScalar(0.12); menisque.material.emissive.copy(liqMat.emissive);
+
+  // chauffage (simplifié et accéléré) et refroidissement
+  if (chauffe && V > 0) temp = Math.min(90, temp + 400 * dt / (V * 4.18));
+  else if (temp > 25) temp += (25 - temp) * dt / 90;
+  if (Math.abs(temp - 25) > 0.004) sale = true;
+  dessusMat.emissiveIntensity += ((chauffe ? 1.4 : 0) - dessusMat.emissiveIntensity) * Math.min(1, dt * 1.5);
+  ledMat.emissiveIntensity = chauffe ? 2.5 : 0;
+  bouton.rotation.y = chauffe ? -1.2 : 0;
+  colRouge.scale.y = hauteurColonne(V > 0 ? temp : 25);
+  for (const s of vapeurs) {
+    const on = temp > 55 && V > 0;
+    s.userData.t = (s.userData.t + dt * 0.35) % 1;
+    const u = s.userData.t, k = s.id * 1.7;
+    s.position.set(Math.sin(k) * 1.6 + Math.sin(u * 5 + k) * 0.4, sY + 0.5 + u * 7, Math.cos(k) * 1.2);
+    s.scale.setScalar(1.2 + u * 3);
+    s.material.opacity = on ? Math.min(1, (temp - 55) / 25) * 0.35 * Math.sin(u * Math.PI) : 0;
+  }
+
+  // flacon choisi : légèrement soulevé, anneau doré
+  for (const [id, F] of Object.entries(FL)) {
+    if (versement && versement.id === id) continue;
+    F.leve += ((selection === id ? 0.6 : 0) - F.leve) * Math.min(1, dt * 8);
+    F.g.position.set(F.p0.x, F.p0.y + F.leve, F.p0.z);
+  }
+  anneauSel.visible = !!selection;
+  if (selection) anneauSel.position.set(FL[selection].p0.x, FL[selection].p0.y + 0.15, FL[selection].p0.z);
+
+  if (sale && now - tPanneau > 110) { sale = false; tPanneau = now; majPanneau(); courbeSale = true; }
+  if (courbeSale) { courbeSale = false; dessineCourbe(); }
+
+  rendu.render(scene, camera);
+  if (premier) { premier = false; $('charge').remove(); parle('pret'); }
+  requestAnimationFrame(boucle);
+}
+recalc(); majMission(); cadre(); majPanneau(); boucle();
+</script>
+<script>
+  setTimeout(() => { const c = document.getElementById('charge');
+    if (c) c.textContent = 'Le laboratoire a besoin d\'Internet la première fois. Vérifie ta connexion.'; }, 15000);
+</script>
+</body>
+</html>

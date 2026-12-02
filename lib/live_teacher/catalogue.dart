@@ -54,6 +54,10 @@ class Experience {
 }
 
 const experiencesLabo = <Experience>[
+  Experience('salle', 'Entrer dans le laboratoire', 'La salle en 3D : biologie, chimie, physique et sécurité', 'assets/labo/salle.html',
+      Icons.meeting_room_rounded),
   Experience('microscope', 'Le microscope', 'Découvre ses pièces et observe les cellules de l\'oignon', 'assets/labo/microscope.html',
       Icons.biotech_rounded),
+  Experience('chimie', 'Poste de chimie', 'Acides, bases, pH et indicateurs, avec le bissap', 'assets/labo/chimie.html',
+      Icons.science_rounded),
 ];
