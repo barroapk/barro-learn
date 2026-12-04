@@ -62,6 +62,6 @@ const experiencesLabo = <Experience>[
       Icons.blur_on_rounded),
   Experience('germination', 'Germination', 'Eau, chaleur, lumière : fais germer des graines jour après jour', 'assets/labo/germination.html',
       Icons.grass_rounded),
-  Experience('chimie', 'Poste de chimie', 'Mélanges, réactions guidées et plaque chauffante', 'assets/labo/chimie.html',
+  Experience('chimie', 'Poste de chimie', 'Mélanger, flammes et défis', 'assets/labo/chimie.html',
       Icons.science_rounded),
 ];
